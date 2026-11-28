@@ -331,7 +331,8 @@ async function buscar(): Promise<Bruto> {
 const TTL_MS = 5 * 60_000; // dados com mais de 5 minutos são renovados em segundo plano
 const RETENTA_MS = 60_000; // depois de uma falha, não insiste na Nekt por 1 minuto
 // Chave da cópia no banco. v3: a data da venda passou a ser a de Brasília (antes UTC); a cópia v2 tinha datas em UTC.
-const CHAVE = "bruto-v3";
+// v4: agenciamentos vendidos sem a carga em lote do Vista. A versão antiga do código segue gravando em v3, sem sobrescrever esta.
+const CHAVE = "bruto-v4";
 let cache: { em: number; dado: Bruto } | null = null;
 let voo: Promise<Bruto> | null = null;
 let lendo: Promise<{ em: number; dado: Bruto } | null> | null = null;
