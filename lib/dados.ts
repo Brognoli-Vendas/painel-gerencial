@@ -134,6 +134,15 @@ const DIA = (c: string) => `date(${c} AT TIME ZONE 'America/Sao_Paulo')`;
  */
 const DIA_VENDA = DIA("created_at");
 const PAUTA = "nekt_trusted.bitrix_spa_1046";
+/**
+ * Carga em lote do Vista para o Bitrix (usuário 5, imóveis criados em 11 a 22/05/2026, movidos em massa para "vendido"
+ * em 10 e 12/06/2026 pelo time do Nia). Esses cards não são vendas do período e não contam como agenciamento vendido,
+ * salvo os que aparecem como venda efetivada em junho/2026 na tabela de fechamentos (código do imóvel = id do card).
+ */
+const LOTE_VISTA =
+  "(xmlid LIKE 'VISTA_%' AND previousstageid = 'DT1046_20:UC_ATUQQS' AND coalesce(closedate, movedtime) < timestamp '2026-06-16 00:00:00 UTC' " +
+  "AND id NOT IN (SELECT TRY_CAST(regexp_extract(codigo_imovel, '(\\d+)$', 1) AS bigint) FROM nekt_service.fact_fechamentos_final " +
+  "WHERE venda_flag = 1 AND created_year = 2026 AND CAST(created_month AS integer) = 6 AND TRY_CAST(regexp_extract(codigo_imovel, '(\\d+)$', 1) AS bigint) IS NOT NULL))";
 /** Imóvel com cadastro completo: descrição, IPTU, valor de venda, proprietário vinculado e, se apartamento, condomínio. */
 const CADASTRO_OK =
   "(coalesce(length(ufcrm10descricao),0) > 0 AND coalesce(ufcrm10iptu,'') <> '' AND coalesce(ufcrm10valorvenda_2,0) > 0 " +
@@ -204,7 +213,7 @@ async function buscarEquipe(): Promise<Equipe> {
     nektSql(
       `SELECT CAST(element_at(ufcrm10agenciador, 1) AS varchar) u, CAST(count(*) AS varchar) n, ` +
         `CAST(sum(date_diff('day', ufcrm10liberadoempauta, coalesce(closedate, movedtime))) AS varchar) dias FROM ${PAUTA} ` +
-        `WHERE stageid = 'DT1046_20:SUCCESS' AND ufcrm10liberadoempauta IS NOT NULL AND coalesce(closedate, movedtime) >= now() - interval '365' day ` +
+        `WHERE stageid = 'DT1046_20:SUCCESS' AND NOT ${LOTE_VISTA} AND ufcrm10liberadoempauta IS NOT NULL AND coalesce(closedate, movedtime) >= now() - interval '365' day ` +
         `AND coalesce(cardinality(ufcrm10agenciador),0) > 0 GROUP BY 1`,
     ),
     nektSql(
@@ -227,7 +236,7 @@ async function buscarEquipe(): Promise<Equipe> {
     ),
     nektSql(
       `WITH b AS (SELECT CAST(element_at(ufcrm10agenciador, 1) AS varchar) u, ${balde("coalesce(closedate, movedtime)")} d, count(*) c FROM ${PAUTA} ` +
-        `WHERE stageid = 'DT1046_20:SUCCESS' AND coalesce(closedate, movedtime) >= timestamp '2025-01-01 00:00:00 UTC' AND coalesce(cardinality(ufcrm10agenciador),0) > 0 GROUP BY 1,2) ` +
+        `WHERE stageid = 'DT1046_20:SUCCESS' AND NOT ${LOTE_VISTA} AND coalesce(closedate, movedtime) >= timestamp '2025-01-01 00:00:00 UTC' AND coalesce(cardinality(ufcrm10agenciador),0) > 0 GROUP BY 1,2) ` +
         `SELECT u, '0', array_join(array_agg(concat(CAST(d AS varchar), ',', CAST(c AS varchar))), ';') FROM b GROUP BY 1`,
     ),
     nektSql(
