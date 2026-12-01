@@ -53,12 +53,17 @@ export function agruparHistorico<T extends Base>(b: T): T {
   // Vendas vêm em ordem de data: a última passagem de cada equipe extinta define o nome mostrado.
   const vendas = b.vendas.map((l) => {
     let c = l;
-    if (/^\s*continente\s*$/i.test(l[3] ?? "")) {
+    // SPE conta como Lançamentos (decisão de 30/11/2026): a natureza é normalizada antes de qualquer regra de vertical.
+    if (/\bspe\b/i.test(l[11] ?? "")) {
       c = l.slice();
+      c[11] = "Imóvel de Lançamentos";
+    }
+    if (/^\s*continente\s*$/i.test(l[3] ?? "")) {
+      if (c === l) c = l.slice();
       c[3] = unidadeDoPainel(l[3]);
     }
     if (vivas.has(l[8])) return c;
-    const v = vertDaNatureza(l[11] ?? "");
+    const v = vertDaNatureza(c[11] ?? "");
     if (!v) return c;
     const id = idAnterior(l[8], v);
     if (c === l) c = l.slice();
