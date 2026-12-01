@@ -5,9 +5,6 @@ import { CSS_UI } from "@/lib/ajustes-ui";
  * Só muda layout: nada de dados nem de regras de acesso.
  */
 export const CSS_CELULAR = `
-/* Cabeçalho em duas linhas: só a 1ª coluna da 1ª linha (Equipe) fica fixa à esquerda; a 1ª célula da 2ª linha é uma coluna comum e rola junto. */
-.tw thead tr+tr th:first-child{position:static;left:auto;background:transparent;text-align:right}
-.tw thead th:first-child{z-index:2}
 html,body{max-width:100%;overflow-x:clip}
 @media(max-width:900px){
 .top .wrap{padding-block:8px}
