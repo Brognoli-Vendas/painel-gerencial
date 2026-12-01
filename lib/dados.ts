@@ -49,6 +49,8 @@ export type Dados = {
   at: [number, number, string][] | null;
   /** Primeiro dia coberto pelo registro próprio; antes dele vale o cálculo aproximado da Nekt. */
   atDesde: string | null;
+  /** Índice do corretor numa equipe extinta → índice dele na equipe atual (só para o Desempenho). */
+  mapAnt?: Record<number, number>;
 };
 
 type Bruto = {
@@ -154,6 +156,18 @@ const DIAS_PAUTA = "date_diff('day', coalesce(ufcrm10liberadoempauta, createdtim
  * Os dados vão agrupados em texto compacto por corretor para caber nas páginas da Nekt (até 1.000 linhas).
  * Últimos ~100 dias por dia; antes disso, por mês (os filtros de período só precisam de mês fechado).
  */
+/** Condições de data da liberação em pauta, um mês cada (de out/2025 até o mês atual): cada consulta traz no máximo 1.000 linhas e nenhum mês chega perto disso. */
+function mesesLib(): string[] {
+  const r: string[] = [];
+  const fim = new Date();
+  for (let d = new Date(Date.UTC(2025, 9, 1)); d <= fim; d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1))) {
+    const n = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
+    const f = (x: Date) => x.toISOString().slice(0, 10);
+    r.push(`ufcrm10liberadoempauta >= timestamp '${f(d)} 00:00:00 UTC' AND ufcrm10liberadoempauta < timestamp '${f(n)} 00:00:00 UTC'`);
+  }
+  return r;
+}
+
 async function buscarEquipe(): Promise<Equipe> {
   const corte = new Date(Date.now() - 100 * 864e5).toISOString().slice(0, 10);
   const balde = (col: string) => `CASE WHEN ${DIA(col)} >= date '${corte}' THEN ${DIA(col)} ELSE date_trunc('month', ${DIA(col)}) END`;
@@ -177,7 +191,7 @@ async function buscarEquipe(): Promise<Equipe> {
       `WHERE d.tipo_lead IN ${TIPOS} AND NOT (d.source_id IN ('63','UC_J4FSTS','UC_AIFPIT') OR (d.tipo_lead = 'Proprietário' AND d.source_id = '1')) GROUP BY 1,2,3) ` +
       `SELECT u, k, array_join(array_agg(concat(CAST(dd AS varchar), ',', CAST(n AS varchar), ',', CAST(round(s) AS varchar), ',', CAST(ok AS varchar))), ';') FROM b GROUP BY 1,2`,
   ).catch(() => null);
-  const [neg, fch, est, crit, pauta, venda, pat, l1, l2, avend, aguard] = await Promise.all([
+  const [neg, fch, est, crit, pauta, venda, pat, libsMes, avend, aguard] = await Promise.all([
     nektSql(
       `WITH b AS (SELECT CAST(assigned_by_id AS varchar) u, ${FUNIL} k, ${balde("date_create")} d, count(*) c FROM nekt_service.fact_deals ` +
         `WHERE date_create >= timestamp '2025-01-01 00:00:00 UTC' AND tipo_lead IN ${TIPOS} GROUP BY 1,2,3) ` +
@@ -203,12 +217,12 @@ async function buscarEquipe(): Promise<Equipe> {
         `WHERE dias >= 15 AND rn <= 2 ORDER BY dias DESC LIMIT 990`,
     ),
     nektSql(
-      `SELECT CAST(element_at(ufcrm10agenciador, 1) AS varchar) u, CAST(count(*) AS varchar) n, ` +
+      `SELECT CAST(uag AS varchar) u, CAST(count(*) AS varchar) n, ` +
         `CAST(count_if(coalesce(cardinality(ufcrm10proprietarios),0) = 0) AS varchar) semprop, CAST(count_if(${CADASTRO_OK}) AS varchar) cad, ` +
         `CAST(count_if(date_diff('day', updatedtime, now()) > 60) AS varchar) p60, CAST(max(${DIAS_PAUTA}) AS varchar) maxd, ` +
         `CAST(max_by(id, ${DIAS_PAUTA}) AS varchar) cod, CAST(max(date(updatedtime)) AS varchar) ult, ` +
         `CAST(count_if(date_diff('day', updatedtime, now()) <= 30) AS varchar) p30 ` +
-        `FROM ${PAUTA} WHERE stageid = 'DT1046_20:NEW' AND coalesce(cardinality(ufcrm10agenciador),0) > 0 GROUP BY 1`,
+        `FROM ${PAUTA} CROSS JOIN UNNEST(ufcrm10agenciador) AS ag(uag) WHERE stageid = 'DT1046_20:NEW' AND coalesce(cardinality(ufcrm10agenciador),0) > 0 GROUP BY 1`,
     ),
     nektSql(
       `SELECT CAST(element_at(ufcrm10agenciador, 1) AS varchar) u, CAST(count(*) AS varchar) n, ` +
@@ -222,10 +236,7 @@ async function buscarEquipe(): Promise<Equipe> {
         `FROM ${PAUTA} WHERE stageid = 'DT1046_20:NEW' AND coalesce(cardinality(ufcrm10agenciador),0) > 0 AND NOT ${CADASTRO_OK} ` +
         `ORDER BY ${DIAS_PAUTA} DESC LIMIT 600`,
     ),
-    ...[
-      "ufcrm10liberadoempauta < timestamp '2026-06-01 00:00:00 UTC'",
-      "ufcrm10liberadoempauta >= timestamp '2026-06-01 00:00:00 UTC'",
-    ].map((cond) =>
+    Promise.all(mesesLib().map((cond) =>
       nektSql(
         `SELECT CAST(date(ufcrm10liberadoempauta) AS varchar), CAST(id AS varchar), substr(coalesce(ufcrm10titulo, title), 1, 70), ` +
           `trim(concat(coalesce(ufcrm10bairro,''), ', ', coalesce(ufcrm10cidade,''))), CAST(coalesce(ufcrm10valorvenda_2,0) AS varchar), ` +
@@ -233,7 +244,7 @@ async function buscarEquipe(): Promise<Equipe> {
           `coalesce(regexp_extract(trim(ufcrm10equipe), '^[A-Za-z0-9]+'), '') FROM ${PAUTA} ` +
           `WHERE ufcrm10liberadoempauta >= timestamp '2025-10-01 00:00:00 UTC' AND ${cond} AND coalesce(cardinality(ufcrm10agenciador),0) > 0 ORDER BY 1 DESC LIMIT 1000`,
       ),
-    ),
+    )),
     nektSql(
       `WITH b AS (SELECT CAST(element_at(ufcrm10agenciador, 1) AS varchar) u, ${balde("coalesce(closedate, movedtime)")} d, count(*) c FROM ${PAUTA} ` +
         `WHERE stageid = 'DT1046_20:SUCCESS' AND NOT ${LOTE_VISTA} AND coalesce(closedate, movedtime) >= timestamp '2025-01-01 00:00:00 UTC' AND coalesce(cardinality(ufcrm10agenciador),0) > 0 GROUP BY 1,2) ` +
@@ -249,11 +260,12 @@ async function buscarEquipe(): Promise<Equipe> {
   const prop = await propP;
   const pri = await priP;
   const atR = await rpc<{ u: string; k: number; dados: string; desde: string }[]>("atend_resumo", {}, true);
-  for (const r of [neg, fch, est, crit, pauta, venda, pat, l1, l2, avend, aguard]) if (r.truncado) throw new Error("Nekt devolveu resultado parcial (equipe).");
+  for (const r of [neg, fch, est, crit, pauta, venda, pat, avend, aguard, ...libsMes]) if (r.truncado) throw new Error("Nekt devolveu resultado parcial (equipe).");
+  if (libsMes.some((r) => r.linhas.length >= 1000)) throw new Error("Um mês de imóveis liberados chegou ao limite de 1.000 linhas.");
   if (prop?.truncado || pri?.truncado) throw new Error("Nekt devolveu resultado parcial (equipe).");
   return {
     neg: neg.linhas, fch: fch.linhas, est: est.linhas, crit: crit.linhas, pauta: pauta.linhas, venda: venda.linhas, pat: pat.linhas,
-    libs: [...l1.linhas, ...l2.linhas], avend: avend.linhas, aguard: aguard.linhas, prop: prop ? prop.linhas : null, pri: pri ? pri.linhas : null,
+    libs: libsMes.flatMap((x) => x.linhas), avend: avend.linhas, aguard: aguard.linhas, prop: prop ? prop.linhas : null, pri: pri ? pri.linhas : null,
     at: atR ? atR.map((r) => [r.u, String(r.k), r.dados]) : null, atDesde: atR?.[0]?.desde ?? null,
   };
 }
@@ -333,7 +345,7 @@ const RETENTA_MS = 60_000; // depois de uma falha, não insiste na Nekt por 1 mi
 // Chave da cópia no banco. v3: a data da venda passou a ser a de Brasília (antes UTC); a cópia v2 tinha datas em UTC.
 // v4: agenciamentos vendidos sem a carga em lote do Vista. A versão antiga do código segue gravando em v3, sem sobrescrever esta.
 // v5: o cadastro de corretores passou a trazer também os inativos (coluna `active`), para o Desempenho mostrar quem estava ativo em meses anteriores.
-const CHAVE = "bruto-v5";
+const CHAVE = "bruto-v6";
 let cache: { em: number; dado: Bruto } | null = null;
 let voo: Promise<Bruto> | null = null;
 let lendo: Promise<{ em: number; dado: Bruto } | null> | null = null;
@@ -568,7 +580,18 @@ export async function carregarDados(perfil: Perfil): Promise<Dados> {
     }
     metas.push(...soma.values());
   }
-  const out: Dados = { hoje: hojeSP(), atualizado: b.atualizado, erro: null, teams, cors, vendas, metas, neg: [], fch: [], est: [], crit: [], pauta: [], pat: [], libs: [], avend: [], aguard: [], prop: null, pri: null, at: null, atDesde: null };
+  // Venda feita em equipe que hoje não existe (ANT-) por corretor que está ativo numa equipe atual: no Desempenho conta para a
+  // equipe atual dele (a tela esconde as equipes extintas); no BI continua na equipe da época.
+  const porNome = new Map<string, number>();
+  for (const ix of doCadastro) if (!cors[ix].g && !cors[ix].team.startsWith("ANT-")) porNome.set(cors[ix].nome, ix);
+  const mapAnt: Record<number, number> = {};
+  cors.forEach((c, ix) => {
+    if (c.team.startsWith("ANT-") && !c.g) {
+      const atual = porNome.get(c.nome);
+      if (atual !== undefined) mapAnt[ix] = atual;
+    }
+  });
+  const out: Dados = { hoje: hojeSP(), atualizado: b.atualizado, erro: null, teams, cors, vendas, metas, neg: [], fch: [], est: [], crit: [], pauta: [], pat: [], libs: [], avend: [], aguard: [], prop: null, pri: null, at: null, atDesde: null, mapAnt };
   if (mostraNumeros && b.eq) montarEquipe(out, b.eq, porUsuario, idsVisiveis);
   return out;
 }
