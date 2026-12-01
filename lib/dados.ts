@@ -27,7 +27,7 @@ export type Dados = {
   neg: [number, number, string][];
   /** [corretor, funil, "AAAA-MM-DD,ganhos,perdidos,diasDeCicloDosGanhos;..."] */
   fch: [number, number, string][];
-  /** Negócios abertos agora: [corretor, funil, "etapa|n|paradosHá5Dias;..."] */
+  /** Negócios abertos agora: [corretor, funil, "etapa|n|paradosHá5dias;..."] */
   est: [number, number, string][];
   /** Casos críticos: [card, título, corretor, funil, dias sem atualização] */
   crit: [number, string, number, number, number][];
@@ -268,7 +268,7 @@ async function buscar(): Promise<Bruto> {
       "SELECT created_year, created_month, equipe_codigo, nome_equipe_final, equipe_vertical, meta, supermeta FROM nekt_service.fact_metas_equipes WHERE CAST(created_year AS integer) >= 2025",
     ),
     nektSql(
-      "SELECT corretor_nome, equipe_nome, CAST(user_id AS varchar), work_position FROM nekt_service.dim_corretores_equipe WHERE CAST(active AS varchar) = 'true'",
+      "SELECT corretor_nome, equipe_nome, CAST(user_id AS varchar), work_position, CAST(active AS varchar) FROM nekt_service.dim_corretores_equipe",
     ),
     nektSql("SELECT CAST(max(modificado) AS varchar) FROM nekt_service.fact_fechamentos_final"),
     nektSql(
@@ -332,7 +332,8 @@ const TTL_MS = 5 * 60_000; // dados com mais de 5 minutos são renovados em segu
 const RETENTA_MS = 60_000; // depois de uma falha, não insiste na Nekt por 1 minuto
 // Chave da cópia no banco. v3: a data da venda passou a ser a de Brasília (antes UTC); a cópia v2 tinha datas em UTC.
 // v4: agenciamentos vendidos sem a carga em lote do Vista. A versão antiga do código segue gravando em v3, sem sobrescrever esta.
-const CHAVE = "bruto-v4";
+// v5: o cadastro de corretores passou a trazer também os inativos (coluna `active`), para o Desempenho mostrar quem estava ativo em meses anteriores.
+const CHAVE = "bruto-v5";
 let cache: { em: number; dado: Bruto } | null = null;
 let voo: Promise<Bruto> | null = null;
 let lendo: Promise<{ em: number; dado: Bruto } | null> | null = null;
@@ -495,10 +496,23 @@ export async function carregarDados(perfil: Perfil): Promise<Dados> {
   // Desempenho e listas de corretor; no BI e no Início a venda continua na equipe e no corretor onde aconteceu.
   const doCadastro = new Set<number>();
   for (const l of b.dim) {
-    if (chefes.has(l[0])) continue;
+    if (chefes.has(l[0]) || (l[4] !== undefined && l[4] !== "true")) continue;
     const ix = garantir(l[0], l[1]);
     if (ix >= 0) doCadastro.add(ix);
     if (ix >= 0 && l[2]) porUsuario.set(l[2], ix);
+  }
+  // Corretores inativos hoje que têm negócios/agenciamentos nos dados: entram marcados (ina) para que os leads, propostas e
+  // agenciamentos deles contem no mês em que estavam ativos. Só aparecem no Desempenho nos períodos em que tiveram atividade.
+  const comDados = new Set<string>();
+  if (b.eq) for (const rs of [b.eq.neg, b.eq.fch, b.eq.avend ?? [], b.eq.prop ?? [], b.eq.pri ?? []]) for (const r of rs) comDados.add(r[0]);
+  for (const l of b.dim) {
+    if (chefes.has(l[0]) || l[4] === undefined || l[4] === "true" || !comDados.has(l[2])) continue;
+    // Equipe extinta: no painel ela é "ANT-CÓDIGO-T/L" (ver historico.ts).
+    const eqId = [l[1], `ANT-${(l[1] ?? "").toUpperCase()}-T`, `ANT-${(l[1] ?? "").toUpperCase()}-L`].find((x) => idsVisiveis.has(x)) ?? l[1];
+    const ix = garantir(l[0], eqId);
+    if (ix < 0) continue;
+    if (!doCadastro.has(ix) && !cors[ix].g) cors[ix].ina = 1;
+    if (l[2] && !porUsuario.has(l[2])) porUsuario.set(l[2], ix);
   }
 
   const vendas: Dados["vendas"] = [];
