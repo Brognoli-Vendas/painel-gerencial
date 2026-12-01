@@ -7,7 +7,7 @@ import "server-only";
  *
  * Corretor que saiu ou mudou de equipe (marca `ina`, vinda do servidor): no Desempenho aparece nos períodos em que teve
  * venda ou negócio (estava ativo na época); nas demais listas de corretor some. No BI (rotas "bi-...") aparece se teve venda.
- * Equipes extintas (ANT-) seguem a mesma regra no Desempenho: só entram se tiverem corretores com atividade no período.
+ * Equipes extintas (ANT-) nunca aparecem no Desempenho; ex-corretores só aparecem nas equipes que existem hoje.
  */
 const TROCAS: [string, string][] = [
   [
@@ -16,7 +16,7 @@ const TROCAS: [string, string][] = [
   ],
   [
     "var eq=te().map(function(t){var cors=cs.filter(function(c){return c.team===t.id}).map(function(c){return{c:c,m:Y(c,i.per)}});",
-    'var eq=te().filter(function(t){return bi_||t.id.indexOf("ANT-")!==0||cs.some(function(c){return c.team===t.id})}).map(function(t){var cors=cs.filter(function(c){return c.team===t.id}).map(function(c){return{c:c,m:Y(c,i.per)}});',
+    'var eq=te().filter(function(t){return bi_||t.id.indexOf("ANT-")!==0}).map(function(t){var cors=cs.filter(function(c){return c.team===t.id}).map(function(c){return{c:c,m:Y(c,i.per)}});',
   ],
   [
     'var D=window.__DADOS||{hoje:"2026-01-01",vendas:[],metas:[],teams:[],cors:[]};',
