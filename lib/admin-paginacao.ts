@@ -16,7 +16,7 @@ const TROCAS: [string, string][] = [
     "</tbody></table></div>'+(t.length>25?(function(){var PP=25,tot=Math.ceil(t.length/PP),pg=i.adm.pg||1,a=(pg-1)*PP+1,b=Math.min(t.length,pg*PP);return '<nav class=\"pgr\" aria-label=\"Paginação\" style=\"display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px\"><span class=\"note\">Mostrando '+a+'–'+b+' de '+t.length+'</span><span style=\"display:flex;gap:8px;align-items:center\"><button class=\"btn ghost\" data-upg=\"p\"'+(pg<=1?' disabled':'')+'>← Anterior</button><span class=\"note\">Página '+pg+' de '+tot+'</span><button class=\"btn ghost\" data-upg=\"n\"'+(pg>=tot?' disabled':'')+'>Próxima →</button></span></nav>'})():'')+'<p class=\"note\" style=\"margin-top:10px\">Clique em qualquer ponto da linha para editar",
   ],
   ["i.adm.q=a.value,E()", "i.adm.q=a.value,i.adm.pg=1,E()"],
-  ['if(t.a==="uclear")return i.adm.pg=1,i.adm.q="",', 'if(t.a==="uclear")return i.adm.pg=1,i.adm.q="",'],
+  ['if(t.a==="uclear")return i.adm.q="",', 'if(t.a==="uclear")return i.adm.pg=1,i.adm.q="",'],
   // Taxa de conversão por corretor: o cálculo por corretor nunca preenchia "conv" (ficava 0,0% mesmo com vendas). Passa a ser vendas ÷ leads recebidos de todos os tipos no período, igual ao total das equipes.
   [
     "o.prop+=q_sum(q_PRP,c.i,k,r,1)});return o};",
