@@ -22,10 +22,15 @@ const TROCAS: [string, string][] = [
     "o.prop+=q_sum(q_PRP,c.i,k,r,1)});return o};",
     "o.prop+=q_sum(q_PRP,c.i,k,r,1)});o.conv=o.tot?o.vendas/o.tot:0;return o};",
   ],
+  // Telas de Administração usam dados reais: sem a etiqueta "Dados de exemplo" no cabeçalho de Usuários e permissões.
+  [
+    'G("Usuários e permissões","Quem acessa o painel e o que cada pessoa vê e faz",!0)',
+    'G("Usuários e permissões","Quem acessa o painel e o que cada pessoa vê e faz",!1)',
+  ],
   // Log de acessos dentro da tela do painel (mantém o menu lateral): mostra /log-embed num quadro, em vez de abrir outra página.
   [
     'location.href="/admin/log";return""',
-    `return'<div class="page wrap">'+G("Log de acessos","Entradas no painel e telas visualizadas, por usuário. Horário de Brasília.",!0)+'<iframe src="/log-embed" title="Log de acessos" scrolling="no" style="display:block;width:100%;height:700px;border:0" onload="var f=this,m=f.contentDocument.querySelector(&quot;main&quot;),s=function(){f.style.height=(m.getBoundingClientRect().height+16)+&quot;px&quot;};s();new f.contentWindow.ResizeObserver(s).observe(m)"></iframe></div>'`,
+    `return'<div class="page wrap">'+G("Log de acessos","Entradas no painel e telas visualizadas, por usuário. Horário de Brasília.",!1)+'<iframe src="/log-embed" title="Log de acessos" scrolling="no" style="display:block;width:100%;height:700px;border:0" onload="var f=this,m=f.contentDocument.querySelector(&quot;main&quot;),s=function(){f.style.height=(m.getBoundingClientRect().height+16)+&quot;px&quot;};s();new f.contentWindow.ResizeObserver(s).observe(m)"></iframe></div>'`,
   ],
 ];
 
