@@ -9,6 +9,13 @@ export const CSS_CELULAR = `
 .tw thead tr+tr th:first-child{position:static;left:auto;background:transparent;text-align:right}
 .tw thead th:first-child{z-index:2}
 html,body{max-width:100%;overflow-x:clip}
+/* Menu superior (telas largas): o menu nunca rola; se faltar espaço, o bloco do usuário quebra de linha. */
+@media(min-width:901px){
+.top .wrap{height:auto;min-height:64px;flex-wrap:wrap;gap:0 20px;padding-block:0}
+.menu{flex:1 1 auto;min-width:max-content;overflow:visible}
+.top .user{flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;gap:2px 14px;padding-block:8px;margin-left:auto}
+.top .user .vc select{max-width:190px}
+}
 @media(max-width:900px){
 .top .wrap{padding-block:8px}
 .menu{flex-wrap:wrap;overflow:visible;gap:0 2px}
