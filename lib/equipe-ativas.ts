@@ -38,7 +38,7 @@ const TROCAS: [string, string][] = [
   ],
   [
     "(D.libs||[]).forEach(function(l){if(l[5]===c.i&&l[0]>=r[0]&&l[0]<=r[1])o.ar++});",
-    "(D.libs||[]).forEach(function(l){if(l[0]>=r[0]&&l[0]<=r[1]){if(l[5]===c.i)o.ar++;else if(l[6]&&l[6].indexOf(c.i)>-1){o.ar++;o.co++}}});",
+    "(D.libs||[]).forEach(function(l){if(l[0]>=r[0]&&l[0]<=r[1]){if(l[5]===c.i)o.ar++;else if(l[6]&&l[6].indexOf(c.i)>-1)o.co++}});",
   ],
   [
     'v=porCor[c.i]||[];o.tpa=w?+w[1]||0:0;o.tvd=0;o.tfa=0;var an=String(new Date().getFullYear());v.forEach(function(x){if(String(x[0]).slice(0,4)===an){o.tvd++;o.tfa+=x[7]}});return o}',
