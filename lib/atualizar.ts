@@ -1,8 +1,8 @@
 import "server-only";
 
 /**
- * Momento da última atualização dos dados (a cópia do banco, horário de Brasília), no topo. O botão "Atualizar dados" foi
- * retirado por ora (a rota /api/atualizar continua no código, sem uso).
+ * Botão "Atualizar dados" e data da última atualização: retirados do topo por ora (a rota /api/atualizar continua no código,
+ * sem uso). O ponto de troca é mantido para reativar depois.
  * Mesma regra das demais telas: se um ponto de troca não for encontrado exatamente uma vez, falha fechado.
  */
 const CABECA = '<head><meta charset="utf-8">';
@@ -14,8 +14,7 @@ function script(em: number): string {
     "@media(min-width:901px){.atz{order:5;flex-basis:100%;justify-content:flex-end;margin-top:-4px}}@media(max-width:900px){.atz{order:9;width:100%}}</style>" +
     "<script>window.__atzT=" + (Number.isFinite(em) ? Math.trunc(em) : 0) + ";" +
     'if(location.search.indexOf("atz=")>-1)try{history.replaceState(null,"",location.pathname+location.hash)}catch(e){}' +
-    'window.__atzHtml=function(){var t="";try{if(window.__atzT)t=new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}).format(new Date(window.__atzT)).replace(",","")}catch(e){}' +
-    'return\'<span class="atz"><small>Dados atualizados em \'+(t||"—")+\'</small></span>\'};' +
+    'window.__atzHtml=function(){return""};' +
     '</script>'
   );
 }
