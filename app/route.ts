@@ -1,6 +1,6 @@
 import { exigirSessao } from "@/lib/sessao";
 import { lerEsboco, aplicarSessao } from "@/lib/esboco";
-import { carregarDados } from "@/lib/dados";
+import { carregarDados, momentoDados, sincronizarDados } from "@/lib/dados";
 import { aplicarExtras } from "@/lib/trocas-extra";
 import { aplicarHist } from "@/lib/trocas-hist";
 import { aplicarAdmin } from "@/lib/admin-extra";
@@ -44,13 +44,15 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 120; // a renovação dos dados na Nekt roda depois da resposta
 
 /** A aplicação: a última versão validada do esboço, atrás do login. */
-export async function GET() {
+export async function GET(req: Request) {
   const { perfil, permissoes } = await exigirSessao();
   if (permissoes["equipe-desempenho"] === true) aquecerNegocios(); // deixa os negócios por corretor prontos antes de alguém abrir a tela
   await marcarAbertura(perfil.id); // registra o acesso de quem já estava com a sessão aberta
   try {
+    if (new URL(req.url).searchParams.has("atz")) await sincronizarDados(); // veio do botão: usa a cópia mais nova do banco
     const usuarios = perfil.admin ? await carregarUsuariosAdmin() : [];
     const dados = restringirDados(await comVendasTemporarias(await carregarDados(perfil), perfil), permissoes);
+    const emDados = await momentoDados();
     const html = comFaixaDev(aplicarAtualizar(aplicarProntos(aplicarUx(comAjusteCelular(
       aplicarRegistroTelas(
         comAba(
@@ -62,7 +64,7 @@ export async function GET() {
           ))))), modeloDe(permissoes)),
         ),
       ),
-    )))));
+    ))), emDados));
     return new Response(html, {
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store" },
     });
