@@ -443,6 +443,31 @@ export async function aquecerDados(): Promise<void> {
   }
 }
 
+/** Momento (ms) em que os dados que o painel mostra foram buscados na Nekt e gravados na cópia do banco. */
+export async function momentoDados(): Promise<number> {
+  await bruto();
+  return cache?.em ?? 0;
+}
+
+/**
+ * Botão "Atualizar dados": se a cópia tem mais de `idadeMax` ms, busca na Nekt agora e grava a cópia (uma busca por vez);
+ * se é mais nova, só confirma o momento dela. Sempre deixa esta instância com a cópia mais recente do banco,
+ * porque a próxima página pode ser servida por outra instância com memória mais antiga.
+ */
+export async function atualizarDadosAgora(idadeMax: number): Promise<{ em: number; buscou: boolean }> {
+  await sincronizarDados();
+  if (cache && Date.now() - cache.em < idadeMax) return { em: cache.em, buscou: false };
+  await renovar();
+  return { em: cache?.em ?? 0, buscou: true };
+}
+
+/** Traz para esta instância a cópia do banco, se for mais nova que a da memória. */
+export async function sincronizarDados(): Promise<void> {
+  const c = await lerCopia();
+  if (c && (!cache || c.em > cache.em)) cache = c;
+  if (!cache) await bruto();
+}
+
 function hojeSP(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 }
