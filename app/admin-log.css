@@ -7,4 +7,4 @@
 .adm .logcols{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;margin-top:14px;align-items:start}
 .adm .pager{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
 .adm .barra{display:grid;grid-template-columns:minmax(0,1fr) 70px 32px;gap:8px;align-items:center;padding:5px 0;font-size:13px;color:var(--g900);text-decoration:none}.adm .barra span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.adm .barra i{display:block;height:8px;background:var(--g900);border-radius:2px}.adm .barra b{text-align:right;font-weight:500}.adm .barra:hover span{text-decoration:underline}
-@media(max-width:900px){.adm .logcols{grid-template-columns:1fr}.adm .logacts{margin-left:0}.adm .logf select{width:100%}.adm .logf .campo{min-width:100%}}
+@media(max-width:900px){.adm .logcols{grid-template-columns:minmax(0,1fr)}.adm .logcols>section,.adm .logcols>aside{min-width:0}.adm .logacts{margin-left:0}.adm .logf select{width:100%}.adm .logf .campo{min-width:100%}}
