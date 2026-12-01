@@ -26,6 +26,8 @@ const TROCAS: [string, string][] = [
       'if(!C||C.k!==k){var s={};D.vendas.forEach(function(v){if(v[0]>=r[0]&&v[0]<=r[1])s[v[1]]=1});' +
       '[D.neg,D.fch,D.avend,D.prop].forEach(function(a){(a||[]).forEach(function(x){String(x[2]).split(";").forEach(function(p){var d=p.split(",")[0];if(d&&d>=r[0]&&d<=r[1])s[x[0]]=1})})});C=window.__apc={k:k,s:s}}return C.s[ix]?1:0};' +
       'window.__comVenda=function(ix){var V=window.__cvs;if(!V){V=window.__cvs={};D.vendas.forEach(function(v){V[v[1]]=1})}return V[ix]?1:0};' +
+      // Venda feita em equipe extinta por corretor ativo hoje: nas telas de equipe (rotas "equipe-...") conta para a equipe atual dele; BI e Início seguem como estão.
+      'if(D.mapAnt&&!window.__v0){window.__v0=D.vendas;var Mp=D.mapAnt,V1=null;Object.defineProperty(D,"vendas",{configurable:!0,enumerable:!0,get:function(){if(!/^equipe-/.test(String(i.route||"")))return window.__v0;return V1||(V1=window.__v0.map(function(v){var m=Mp[v[1]];if(m===undefined)return v;var c=v.slice();c[1]=m;return c}))}})}' +
       'D.cors.forEach(function(c){if(c.ina){delete c.ina;Object.defineProperty(c,"g",{configurable:!0,enumerable:!0,get:function(){var r0=String(i.route||"");if(/^bi-/.test(r0))return window.__comVenda(c.i)?0:1;if(r0==="equipe-desempenho")return window.__ativoNoPeriodo(c.i)?0:1;return 1}})}});',
   ],
 ];
