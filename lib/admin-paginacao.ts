@@ -17,6 +17,11 @@ const TROCAS: [string, string][] = [
   ],
   ["i.adm.q=a.value,E()", "i.adm.q=a.value,i.adm.pg=1,E()"],
   ['if(t.a==="uclear")return i.adm.q="",', 'if(t.a==="uclear")return i.adm.pg=1,i.adm.q="",'],
+  // Log de acessos dentro da tela do painel (mantém o menu lateral): mostra /log-embed num quadro, em vez de abrir outra página.
+  [
+    'location.href="/admin/log";return""',
+    `return'<div class="page wrap">'+G("Log de acessos","Entradas no painel e telas visualizadas, por usuário. Horário de Brasília.",!0)+'<iframe src="/log-embed" title="Log de acessos" style="display:block;width:100%;height:calc(100vh - 230px);min-height:520px;border:0"></iframe></div>'`,
+  ],
 ];
 
 export function aplicarPaginacaoUsuarios(html: string): string {
