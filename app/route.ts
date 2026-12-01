@@ -4,6 +4,7 @@ import { carregarDados } from "@/lib/dados";
 import { aplicarExtras } from "@/lib/trocas-extra";
 import { aplicarHist } from "@/lib/trocas-hist";
 import { aplicarAdmin } from "@/lib/admin-extra";
+import { aplicarPaginacaoUsuarios } from "@/lib/admin-paginacao";
 import { carregarUsuariosAdmin } from "@/lib/usuarios-admin";
 import { aplicarPermissoes, restringirDados } from "@/lib/permissoes-cliente";
 import { comAjusteCelular } from "@/lib/mobile-css";
@@ -54,7 +55,7 @@ export async function GET() {
         comAba(
           aplicarModeloColunas(aplicarExportarCsv(aplicarEquipeAtivas(aplicarEquipeExtras(aplicarDetalhesVendas(aplicarInicio(
             aplicarPermissoes(
-              aplicarAdmin(aplicarHist(aplicarExtras(aplicarSessao(await lerEsboco(), perfil, dados))), usuarios),
+              aplicarPaginacaoUsuarios(aplicarAdmin(aplicarHist(aplicarExtras(aplicarSessao(await lerEsboco(), perfil, dados))), usuarios)),
               permissoes,
             ),
           ))))), modeloDe(permissoes)),
