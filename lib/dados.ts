@@ -388,10 +388,33 @@ async function lerCopia(): Promise<{ em: number; dado: Bruto } | null> {
   return { em: Number.isFinite(em) ? em : 0, dado: { ...g, teams: new Map(g.teams) } };
 }
 
+/**
+ * Proteção contra cadastro vazio: se a Nekt devolver a tabela de corretores sem nenhuma linha (falha na carga dos usuários do Bitrix),
+ * todas as vendas chegam como "Sem corretor" e as listas ficam vazias. Nesse caso mantém o último cadastro bom e o nome do
+ * corretor das vendas que já conhecíamos (por número do negócio), em vez de gravar a cópia degradada por cima da boa.
+ */
+async function protegerCadastro(d: Bruto): Promise<Bruto> {
+  if (d.dim.length > 0) return d;
+  const bom = (x?: Bruto | null) => !!x && x.dim.length > 0;
+  const ant = bom(cache?.dado) ? cache!.dado : ((await lerCopia())?.dado ?? null);
+  if (!ant || !bom(ant)) return d;
+  const nomes = new Map<string, string>();
+  for (const l of ant.vendas) if (l[12] && l[1] && l[1] !== "Sem corretor") nomes.set(l[12], l[1]);
+  const vendas = d.vendas.map((l) => {
+    const n = l[1] === "Sem corretor" || !l[1] ? nomes.get(l[12]) : undefined;
+    if (!n) return l;
+    const c = l.slice();
+    c[1] = n;
+    return c;
+  });
+  return { ...d, dim: ant.dim, vendas };
+}
+
 /** Busca na Nekt e grava a cópia no banco. Uma só busca por vez em cada instância. */
 function renovar(): Promise<Bruto> {
   if (!voo) {
     voo = buscar()
+      .then(protegerCadastro)
       .then(async (d) => {
         cache = { em: Date.now(), dado: d };
         await gravarCopia(d);
