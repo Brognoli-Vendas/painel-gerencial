@@ -1,5 +1,5 @@
 import "server-only";
-import { agruparHistorico } from "@/lib/historico";
+import { agruparHistorico, codigoAgencia } from "@/lib/historico";
 import { after } from "next/server";
 import { nektSql } from "@/lib/nekt";
 import type { Perfil } from "@/lib/permissions";
@@ -638,19 +638,20 @@ export async function carregarDados(perfil: Perfil): Promise<Dados> {
   // equipe atual dele (a tela esconde as equipes extintas); no BI continua na equipe da época.
   const porNome = new Map<string, number>();
   for (const ix of doCadastro) if (!cors[ix].g && !cors[ix].team.startsWith("ANT-")) porNome.set(cors[ix].nome, ix);
+  // Vale para qualquer equipe anterior (extinta ou não): na análise do corretor entram as vendas feitas em agências onde ele já esteve.
   const mapAnt: Record<number, number> = {};
   cors.forEach((c, ix) => {
-    if (c.team.startsWith("ANT-") && !c.g) {
+    if (!doCadastro.has(ix) && !c.g) {
       const atual = porNome.get(c.nome);
       if (atual !== undefined) mapAnt[ix] = atual;
     }
   });
   const out: Dados = { hoje: hojeSP(), atualizado: b.atualizado, erro: null, teams, cors, vendas, metas, neg: [], fch: [], est: [], crit: [], pauta: [], pat: [], libs: [], avend: [], aguard: [], prop: null, pri: null, at: null, atDesde: null, mapAnt };
-  if (mostraNumeros && b.eq) montarEquipe(out, b.eq, porUsuario, idsVisiveis);
+  if (mostraNumeros && b.eq) montarEquipe(out, b.eq, porUsuario, idsVisiveis, (i) => cors[i]?.team ?? "");
   return out;
 }
 
-function montarEquipe(out: Dados, e: Equipe, porUsuario: Map<string, number>, equipesVisiveis: Set<string>) {
+function montarEquipe(out: Dados, e: Equipe, porUsuario: Map<string, number>, equipesVisiveis: Set<string>, equipeDe: (i: number) => string) {
   const ix = (u: string) => porUsuario.get(u) ?? -1;
   const empacotar = (linhas: string[][]) => {
     const r: [number, number, string][] = [];
@@ -685,12 +686,15 @@ function montarEquipe(out: Dados, e: Equipe, porUsuario: Map<string, number>, eq
   }
   for (const l of e.pat) {
     const c = ix(l[2]);
-    if (c >= 0) out.pat.push([l[0], l[1], c, l[3], num(l[4])]);
+    if (c >= 0) out.pat.push([l[0], l[1], c, l[3], num(l[4]), ]);
   }
   const visiveis = new Set([...equipesVisiveis].map((x) => x.toUpperCase()));
   for (const l of e.libs) {
-    if (!visiveis.has((l[6] ?? "").toUpperCase())) continue;
     const ags = (l[5] ?? "").split(",").filter(Boolean).map(ix);
-    out.libs.push([l[0], l[1], l[2], l[3], num(l[4]), ags[0] ?? -1, ags.slice(1).filter((x) => x >= 0), l[6].toUpperCase()]);
+    // O agenciamento conta para a equipe do agenciador principal (o primeiro); co-agenciador não conta para a equipe dele.
+    const eqP = ags[0] !== undefined && ags[0] >= 0 ? equipeDe(ags[0]) : "";
+    const eq = (eqP && !eqP.startsWith("ANT-") ? eqP : codigoAgencia(l[6] ?? "")).toUpperCase();
+    if (!visiveis.has(eq)) continue;
+    out.libs.push([l[0], l[1], l[2], l[3], num(l[4]), ags[0] ?? -1, ags.slice(1).filter((x) => x >= 0), eq]);
   }
 }
