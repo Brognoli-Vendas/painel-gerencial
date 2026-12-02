@@ -57,7 +57,7 @@ type Bruto = {
   teams: Map<string, { nome: string; vert: "Terceiros" | "Lançamentos" }>;
   vendas: string[][];
   metas: string[][];
-  /** Metas do BI atual (fact_metas_painel): todas as equipes ativas, com meta e supermeta em VGC. */
+  /** Metas do BI atual (fact_metas_painel): todas as equipes ativas, com meta e supermeta em VGC (R$). */
   metasPainel: string[][] | null;
   dim: string[][];
   atualizado: string | null;
@@ -388,10 +388,62 @@ async function lerCopia(): Promise<{ em: number; dado: Bruto } | null> {
   return { em: Number.isFinite(em) ? em : 0, dado: { ...g, teams: new Map(g.teams) } };
 }
 
+/**
+ * Proteção contra cadastro vazio: se a Nekt devolver a tabela de corretores sem nenhuma linha (falha na carga dos usuários do Bitrix),
+ * todas as vendas chegam como "Sem corretor" e as listas ficam vazias. Nesse caso usa, em ordem:
+ * 1) o cadastro lido direto do Bitrix por um fluxo do n8n (a cada 30 min), com o dono de cada negócio pelo campo UF_CRM_655F5A5382A93;
+ * 2) o último cadastro bom e o nome do corretor que já conhecíamos (por número do negócio).
+ * Assim a cópia degradada nunca sobrescreve a boa.
+ */
+async function protegerCadastro(d: Bruto): Promise<Bruto> {
+  if (d.dim.length > 0) return d;
+  const sem = (l: string[]) => l[1] === "Sem corretor" || !l[1];
+  const troca = (vendas: Bruto["vendas"], nomes: Map<string, string>) =>
+    vendas.map((l) => {
+      const n = sem(l) ? nomes.get(l[12]) : undefined;
+      if (!n) return l;
+      const c = l.slice();
+      c[1] = n;
+      return c;
+    });
+  let dim = d.dim;
+  let vendas = d.vendas;
+  // 1) Cadastro lido direto do Bitrix (fluxo n8n grava a cada 30 min): cadastro dos corretores + dono de cada negócio.
+  const cad = await rpc<{ dim: string[][]; nomes: Record<string, string> }>("cadastro_ler", {}, true);
+  if (cad && Array.isArray(cad.dim) && cad.dim.length > 0 && cad.nomes) {
+    dim = cad.dim;
+    const ids = [...new Set(vendas.filter(sem).map((l) => l[12]).filter((x) => /^\d+$/.test(x)))];
+    if (ids.length) {
+      const r = await nektSql(
+        `SELECT CAST(id AS varchar), CAST(uf_crm_655f5a5382a93 AS varchar) FROM nekt_trusted.bitrix_deals WHERE CAST(id AS varchar) IN (${ids.map((i) => `'${i}'`).join(",")})`,
+      ).catch(() => null);
+      if (r && !r.truncado) {
+        const nomes = new Map<string, string>();
+        for (const [id, uid] of r.linhas) {
+          const n = cad.nomes[uid];
+          if (n && n !== "Nakyta Lucca" && n !== "Franklin Espindola Neto") nomes.set(id, n);
+        }
+        vendas = troca(vendas, nomes);
+      }
+    }
+  }
+  // 2) O que ainda faltar: nome conhecido na última cópia boa (por número do negócio).
+  const bom = (x?: Bruto | null) => !!x && x.dim.length > 0;
+  const ant = bom(cache?.dado) ? cache!.dado : ((await lerCopia())?.dado ?? null);
+  if (ant && bom(ant)) {
+    if (dim.length === 0) dim = ant.dim;
+    const nomes = new Map<string, string>();
+    for (const l of ant.vendas) if (l[12] && l[1] && l[1] !== "Sem corretor") nomes.set(l[12], l[1]);
+    vendas = troca(vendas, nomes);
+  }
+  return dim.length ? { ...d, dim, vendas } : d;
+}
+
 /** Busca na Nekt e grava a cópia no banco. Uma só busca por vez em cada instância. */
 function renovar(): Promise<Bruto> {
   if (!voo) {
     voo = buscar()
+      .then(protegerCadastro)
       .then(async (d) => {
         cache = { em: Date.now(), dado: d };
         await gravarCopia(d);
