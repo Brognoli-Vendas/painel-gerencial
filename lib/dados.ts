@@ -391,7 +391,8 @@ async function lerCopia(): Promise<{ em: number; dado: Bruto } | null> {
 /**
  * Proteção contra cadastro vazio: se a Nekt devolver a tabela de corretores sem nenhuma linha (falha na carga dos usuários do Bitrix),
  * todas as vendas chegam como "Sem corretor" e as listas ficam vazias. Nesse caso usa, em ordem:
- * 1) o cadastro lido direto do Bitrix por um fluxo do n8n (a cada 30 min), com o dono de cada negócio pelo campo UF_CRM_655F5A5382A93;
+ * 1) o cadastro lido direto do Bitrix por um fluxo do n8n (a cada 1 hora): corretores e dono dos negócios recentes;
+ *    se o negócio não estiver entre os recentes, tenta o dono pelo campo UF_CRM_655F5A5382A93 na Nekt;
  * 2) o último cadastro bom e o nome do corretor que já conhecíamos (por número do negócio).
  * Assim a cópia degradada nunca sobrescreve a boa.
  */
@@ -408,10 +409,11 @@ async function protegerCadastro(d: Bruto): Promise<Bruto> {
     });
   let dim = d.dim;
   let vendas = d.vendas;
-  // 1) Cadastro lido direto do Bitrix (fluxo n8n grava a cada 30 min): cadastro dos corretores + dono de cada negócio.
-  const cad = await rpc<{ dim: string[][]; nomes: Record<string, string> }>("cadastro_ler", {}, true);
+  // 1) Cadastro lido direto do Bitrix (fluxo n8n): cadastro dos corretores + dono de cada negócio.
+  const cad = await rpc<{ dim: string[][]; nomes: Record<string, string>; negocios?: Record<string, string> }>("cadastro_ler", {}, true);
   if (cad && Array.isArray(cad.dim) && cad.dim.length > 0 && cad.nomes) {
     dim = cad.dim;
+    vendas = troca(vendas, new Map(Object.entries(cad.negocios ?? {})));
     const ids = [...new Set(vendas.filter(sem).map((l) => l[12]).filter((x) => /^\d+$/.test(x)))];
     if (ids.length) {
       const r = await nektSql(
