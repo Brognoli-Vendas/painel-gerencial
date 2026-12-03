@@ -115,9 +115,8 @@ function telaCorretor(){
   var h='<div class="page wrap"><button class="back" data-back>Voltar para '+f(vl)+'</button><div class="who"><div class="av">'+ini+'</div><div><h1 style="font-size:30px;font-weight:600;letter-spacing:-.02em;line-height:1.15">'+f(e.nome)+'</h1><p class="note">Corretor da equipe '+f(ee(e.team))+" | "+W[i.per].nome+"</p></div></div>"+(tab==="atend"?filtroTop(Ia(),e):Ia());
   h+='<div class="tabs" role="group" aria-label="Seções do corretor"><button data-ctab="desemp" aria-pressed="'+(tab==="desemp")+'">Desempenho do Corretor</button><button data-ctab="atend" aria-pressed="'+(tab==="atend")+'">Atendimentos do Corretor</button></div>';
   if(tab==="atend"){
-    i.det=e.id;i.kind=ter?"comprador":"lancamentos";
-    var x=la(),k0=x.indexOf('<div class="strip">');
-    return h+(k0>-1?x.slice(k0):x)}
+    i.det=e.id;
+    return h+atendCorretor(e,Q)}
   var a=Y(e,i.per),p=Y(e,i.per,1),r=Q.faixa(i.per),por=(Q.por&&Q.por[e.i])||[],an=new Date().getFullYear(),cm=new Date().getMonth(),
   MS=["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"],mv=[],m;
   for(m=0;m<12;m++)mv.push({v:0,f:0,g:0});
@@ -134,7 +133,7 @@ function telaCorretor(){
   function tx(t){return t&&String(t).trim()?f(t):'<span class="vz">—</span>'}
   h+='<section class="vpanel"><div class="vh"><h2>Detalhe das vendas</h2><p class="note">'+k(vs.length)+(vs.length===1?" venda":" vendas")+" no período, da mais recente para a mais antiga.</p></div>";
   if(!vs.length)return h+'<p class="empty">Nenhuma venda neste período.</p></section></div>';
-  h+='<div class="tw"><table class="vt"><thead><tr><th>Data</th><th>Card</th><th>Código</th><th>Proprietário</th><th>Comprador</th><th>Bairro</th><th class="r">Valor da venda (VGV)</th><th class="r">VGC</th></tr></thead><tbody>';
+  h+='<div class="tw"><table class="vt" data-tsk="cv"><thead><tr><th>Data</th><th>Card</th><th>Código</th><th>Proprietário</th><th>Comprador</th><th>Bairro</th><th class="r">Valor da venda (VGV)</th><th class="r">VGC</th></tr></thead><tbody>';
   vs.slice(ini,ini+PG).forEach(function(y){var cod=y[9]||"",emp=y[13]||"",lan=e.vert==="Lançamentos";
     h+='<tr><td class="num">'+negData(String(y[0]))+'</td><td class="num">'+(y[14]?'<a class="nl" href="https://brognolivendas.bitrix24.com.br/crm/deal/details/'+encodeURIComponent(y[14])+'/" target="_blank" rel="noopener noreferrer" aria-label="Abrir o card do comprador '+f(y[14])+' no Bitrix">'+f(y[14])+"</a>":'<span class="vz">—</span>')+'</td><td class="num">'+(cod?f(cod):'<span class="vz">—</span>')+(lan&&emp?'<div class="k vs">'+f(emp)+"</div>":"")+"</td><td>"+tx(y[11])+"</td><td>"+tx(y[10])+"</td><td>"+tx(y[12])+'</td><td class="num r">'+mfm(y[6])+'</td><td class="num r">'+mfm(y[7])+"</td></tr>"});
   h+='</tbody><tfoot><tr><td colspan="6">Total do período ('+k(vs.length)+')</td><td class="num r">'+mfm(vgv)+'</td><td class="num r">'+mfm(fat)+"</td></tr></tfoot></table></div>";
@@ -196,10 +195,13 @@ function listaNeg(e,a,r){
   var n={todos:L.length,aberto:0,alerta:0,ganho:0,perdido:0};
   L.forEach(function(y){if(y.s.k==="alerta"){n.alerta++;n.aberto++}else n[y.s.k]++});
   var V=L.filter(function(y){return st==="todos"||(st==="aberto"?(y.s.k==="aberto"||y.s.k==="alerta"):y.s.k===st)});
+  var nk="nt"+(ter&&seg==="todos"?"f":"");
+  V=window.__ts.sort(V,nk,[function(y){return+y.x[0]||0},function(y){return String(y.x[1]||"").trim()}].concat(ter&&seg==="todos"?[function(y){return y.x[4]}]:[]).concat([function(y){return String(y.x[2]||"").trim()},function(y){return y.s.t},function(y){return y.x[5]},function(y){return y.x[6]}]));
+  var nsg=nk+"|"+window.__ts.sig(nk);if(i.nsk!==nsg){i.nsk=nsg;i.npg=0}
   var PG=50,pgs=Math.max(1,Math.ceil(V.length/PG));if(!(i.npg>=0))i.npg=0;if(i.npg>pgs-1)i.npg=pgs-1;
   var ini=i.npg*PG;
   h+='<div class="tabs" role="group" aria-label="Situação dos negócios">'+[["todos","Todos"],["aberto","Em andamento"],["alerta","Com alerta"],["ganho","Ganhos"],["perdido","Perdidos"]].map(function(z){return'<button data-nst="'+z[0]+'" aria-pressed="'+(st===z[0])+'" class="'+(st===z[0]?"on":"")+'">'+z[1]+" <span class=\"k\">"+k(n[z[0]])+"</span></button>"}).join("")+"</div>";
-  h+='<div class="tw"><table class="nt"><thead><tr><th>Card</th><th>Cliente</th>'+(ter&&seg==="todos"?"<th>Funil</th>":"")+'<th>Etapa</th><th>Situação</th><th>Criado em</th><th>Última atualização</th></tr></thead><tbody>';
+  h+='<div class="tw"><table class="nt" data-tsk="'+nk+'"><thead><tr><th>Card</th><th>Cliente</th>'+(ter&&seg==="todos"?"<th>Funil</th>":"")+'<th>Etapa</th><th>Situação</th><th>Criado em</th><th>Última atualização</th></tr></thead><tbody>';
   if(!V.length)h+='<tr><td colspan="7" class="empty">Nenhum negócio neste filtro.</td></tr>';
   V.slice(ini,ini+PG).forEach(function(y){var x=y.x,s=y.s;
     h+='<tr><td class="num"><a class="nl" href="https://brognolivendas.bitrix24.com.br/crm/deal/details/'+encodeURIComponent(x[0])+'/" target="_blank" rel="noopener noreferrer" aria-label="Abrir o card '+f(x[0])+' no Bitrix">'+f(x[0])+'</a></td><td>'+f(x[1]||"(sem título)")+"</td>"+(ter&&seg==="todos"?"<td>"+(x[4]==="1"?"Proprietário":"Comprador")+"</td>":"")+"<td>"+f(x[2])+'</td><td>'+(s.k==="alerta"?'<span class="tag" style="background:#F6E0DA;color:#8C3420">'+f(s.t)+"</span>":s.k==="ganho"?'<span class="tag on">'+s.t+"</span>":s.k==="perdido"?'<span class="tag">'+s.t+"</span>":s.t)+'</td><td class="num">'+negData(x[5])+'</td><td class="num">'+negData(x[6])+"</td></tr>"});
@@ -212,13 +214,22 @@ function atKinds(c){var f=i.afunil||"todos",a=c.vert==="Terceiros"?[0,1]:[2];
   if(f==="proprietarios")return a.filter(function(x){return x===1});
   if(f==="lancamentos")return a.filter(function(x){return x===2});
   return a}
-function atM(c,r){
+function atM(c,r,ks){
   var Q=window.__atq,o={at:0,ea:0,ep:0,p15:0,a40:0,g:0,l:0,nh:0,sh:0,nc:0,sc:0,ok:0,es:0};
-  atKinds(c).forEach(function(kk){
+  (ks||atKinds(c)).forEach(function(kk){
     o.at+=Q.sum(Q.NEG,c.i,kk,r,1);var e=Q.est(c.i,kk);o.ea+=e.ea;o.ep+=e.ep;o.p15+=e.p15;
     o.a40+=(Q.AGU[c.i+"|"+kk]||[]).length;o.g+=Q.sum(Q.FCH,c.i,kk,r,1);o.l+=Q.sum(Q.FCH,c.i,kk,r,2);
     var p=Q.pri(c.i,kk,r);for(var x in p)o[x]+=p[x]});
   return o}
+/* Atendimentos do corretor: soma todos os funis dele (Comprador e Proprietário nos Prontos; Lançamentos), como na tabela da equipe. O filtro Funil da tela restringe. */
+function atendCorretor(e,Q){
+  var r=Q.faixa(i.per),nm=["comprador","proprietarios","lancamentos"],sg=i.nseg||"todos",
+  ks=e.vert==="Terceiros"?(sg==="comprador"?[0]:sg==="proprietarios"?[1]:[0,1]):[2],
+  o=atM(e,r,ks),d0=de[nm[ks[0]]]||{},lb=ks.length===1&&d0.neg?d0.neg:"Em proposta",
+  pm=Q.priM(o),pp=Q.priP(o);
+  var pd=pp==null?"Sem atendimentos no período":pp+"% no prazo (20 min úteis, fonte fria 1 dia)"+(o.es?" · "+o.es+" redistribuído"+(o.es>1?"s":""):"");
+  var h='<div class="strip"><div><div class="k">Atendimentos</div><div class="v num">'+k(o.at)+'</div><div class="d"><span class="flat">No período</span></div></div><div><div class="k">1º atendimento (médio)</div><div class="v num">'+(pm==null?"—":Q.dur(pm))+'</div><div class="d"><span class="flat">'+pd+'</span></div></div><div><div class="k">Em atendimento</div><div class="v num">'+k(o.ea)+'</div><div class="d"><span class="flat">Negócios abertos</span></div></div><div><div class="k">'+lb+'</div><div class="v num">'+k(o.ep)+'</div></div><div><div class="k">Ganhos no período</div><div class="v num">'+k(o.g)+'</div></div><div><div class="k">Perdidos no período</div><div class="v num">'+k(o.l)+'</div></div><div><div class="k">Alertas abertos</div><div class="v num">'+k(o.a40+o.p15)+'</div><div class="d"><span class="flat">'+sa({a40:o.a40,a15:o.p15})+'</span></div></div></div>';
+  return h+listaNeg(e,null,r)}
 function atSum(a,b){for(var x in b)a[x]=(a[x]||0)+b[x];return a}
 function atPri(o){var Q=window.__atq,m=Q.priM(o),p=Q.priP(o);
   return m==null?'<span class="vz">—</span>':Q.dur(m)+(p==null?"":'<div class="k vs">'+p+"% no prazo</div>")}
