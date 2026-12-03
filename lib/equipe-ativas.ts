@@ -11,6 +11,9 @@ import "server-only";
  * Cadastro repetido (mesmo corretor, mesma equipe, outra vertical por venda de SPE/Lançamentos; ou entrada em equipe extinta) some do
  * Desempenho: as vendas dele já entram no cadastro ativo (window.__vcor).
  *
+ * Acumulado do ano e "Imóveis em pauta (agora)": não dependem do período. Usam um conjunto fixo de corretores (quem tem venda no
+ * ano atual, além dos ativos), calculado por window.__acumM; assim os cartões e as colunas de acumulado não mudam ao filtrar.
+ *
  * Nomenclatura no Desempenho do corretor: "VGC Brognoli", "Valor da Venda", "Comissão da Venda" e "Comissão do Agenciamento".
  * O quadro "Comissões de agenciamento" segue as mesmas colunas do "Detalhe das vendas", trocando só a comissão de referência.
  */
@@ -23,6 +26,15 @@ const TROCAS: [string, string, number?][] = [
     "var eq=te().map(function(t){var cors=cs.filter(function(c){return c.team===t.id}).map(function(c){return{c:c,m:Y(c,i.per)}});",
     'var eq=te().filter(function(t){return bi_||t.id.indexOf("ANT-")!==0}).map(function(t){var cors=cs.filter(function(c){return c.team===t.id}).map(function(c){return{c:c,m:Y(c,i.per)}});',
   ],
+  // Acumulado (ano atual e em pauta agora) com conjunto fixo de corretores: não muda com o período.
+  [
+    "return{t:t,cors:cors,m:F(cors.map(function(x){return x.c}),i.per)}});",
+    "return{t:t,cors:cors,m:window.__acumM(F(cors.map(function(x){return x.c}),i.per),t.id)}});",
+  ],
+  [
+    "var d=F(cs,i.per),l=F(cs,i.per,1);",
+    "var d=window.__acumM(F(cs,i.per)),l=F(cs,i.per,1);",
+  ],
   [
     'var D=window.__DADOS||{hoje:"2026-01-01",vendas:[],metas:[],teams:[],cors:[]};',
     'var D=window.__DADOS||{hoje:"2026-01-01",vendas:[],metas:[],teams:[],cors:[]};' +
@@ -31,6 +43,9 @@ const TROCAS: [string, string, number?][] = [
       'if(!C||C.k!==k){var s={};D.vendas.forEach(function(v){if(v[0]>=r[0]&&v[0]<=r[1])s[v[1]]=1});' +
       '[D.neg,D.fch,D.avend,D.prop].forEach(function(a){(a||[]).forEach(function(x){String(x[2]).split(";").forEach(function(p){var d=p.split(",")[0];if(d&&d>=r[0]&&d<=r[1])s[x[0]]=1})})});C=window.__apc={k:k,s:s}}return C.s[ix]?1:0};' +
       'window.__comVenda=function(ix){var V=window.__cvs;if(!V){V=window.__cvs={};D.vendas.forEach(function(v){V[v[1]]=1})}return V[ix]?1:0};' +
+      // Conjunto fixo do acumulado: corretor que saiu entra se teve venda no ano atual (independe do período escolhido).
+      'window.__comVendaAno=function(ix){var V=window.__cva;if(!V){V=window.__cva={};var an=String(new Date().getFullYear());D.vendas.forEach(function(v){if(String(v[0]).slice(0,4)===an)V[v[1]]=1})}return V[ix]?1:0};' +
+      'window.__acumM=function(m,tid){window.__acumOn=1;var cs;try{cs=me().filter(function(c){return!c.g&&(tid===undefined||c.team===tid)})}finally{window.__acumOn=0}var a=F(cs,i.per);["tpa","tvd","tfa","tcf"].forEach(function(k){if(a[k]!==undefined)m[k]=a[k]});return m};' +
       // Venda fechada em equipe extinta por corretor que hoje está em equipe ativa: conta para o corretor (com marca "ant"), mas não para o acumulado da equipe.
       // Se o cadastro repetido é da mesma equipe (outra vertical), a venda entra no corretor sem a marca e sem sair do total da equipe.
       'var antDe=null;window.__vcor=function(c){if(!antDe){antDe={};if(D.mapAnt)for(var a0 in D.mapAnt){var b0=D.mapAnt[a0];(antDe[b0]=antDe[b0]||[]).push(+a0)}}var o=(porCor[c.i]||[]).slice();(antDe[c.i]||[]).forEach(function(a){(porCor[a]||[]).forEach(function(v){var w=v.slice();if(D.cors[a].team!==c.team)w.ant=D.cors[a].team;o.push(w)})});return o};' +
@@ -38,7 +53,7 @@ const TROCAS: [string, string, number?][] = [
       'window.__cmDe=function(id){var c=window.__DADOS&&window.__DADOS.cm;return c?c[id]:null};' +
       'window.__agCom=function(ix){var G=window.__agc;if(!G){G=window.__agc={};var c=window.__DADOS&&window.__DADOS.cm;if(c)D.vendas.forEach(function(v){var q=c[v[8]];if(q&&q[2]>-1&&q[1])(G[q[2]]=G[q[2]]||[]).push([v[0],q[1],v])})}return G[ix]||[]};' +
       'window.__semAnt=function(o){if(!o.vant&&!o.tvant)return o;var r={};for(var k in o)r[k]=o[k];r.vendas-=o.vant||0;r.fat-=o.fant||0;r.vgv-=o.gant||0;r.tvd-=o.tvant||0;r.tfa-=o.tfant||0;return r};' +
-      'D.cors.forEach(function(c){if(c.ina){delete c.ina;Object.defineProperty(c,"g",{configurable:!0,enumerable:!0,get:function(){var r0=String(i.route||"");if(/^bi-/.test(r0))return window.__comVenda(c.i)?0:1;if(r0==="equipe-desempenho"){var mm=D.mapAnt&&D.mapAnt[c.i];if(mm!==undefined&&D.cors[mm]&&(D.cors[mm].team===c.team||String(c.team).indexOf("ANT-")===0))return 1;return window.__ativoNoPeriodo(c.i)?0:1}return 1}})}});',
+      'D.cors.forEach(function(c){if(c.ina){delete c.ina;Object.defineProperty(c,"g",{configurable:!0,enumerable:!0,get:function(){var r0=String(i.route||"");if(/^bi-/.test(r0))return window.__comVenda(c.i)?0:1;if(r0==="equipe-desempenho"){var mm=D.mapAnt&&D.mapAnt[c.i];if(mm!==undefined&&D.cors[mm]&&(D.cors[mm].team===c.team||String(c.team).indexOf("ANT-")===0))return 1;if(window.__acumOn)return window.__comVendaAno(c.i)?0:1;return window.__ativoNoPeriodo(c.i)?0:1}return 1}})}});',
   ],
   // --- coagenciamento e venda de equipe anterior no corretor ---
   [
