@@ -52,6 +52,7 @@ export async function GET(req: Request) {
     if (new URL(req.url).searchParams.has("atz")) await sincronizarDados(); // veio do botão: usa a cópia mais nova do banco
     const usuarios = perfil.admin ? await carregarUsuariosAdmin() : [];
     const dados = restringirDados(await comVendasTemporarias(await carregarDados(perfil), perfil), permissoes);
+    if (permissoes["equipe-desempenho"] !== true) delete dados.cm; // comissões por venda: só para quem vê o Desempenho
     const emDados = await momentoDados();
     const html = comFaixaDev(aplicarAtualizar(aplicarProntos(aplicarUx(comAjusteCelular(
       aplicarRegistroTelas(
