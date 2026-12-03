@@ -22,7 +22,9 @@ const JS = String.raw`
 function vLkCod(c,lan){return'<a class="nl" href="https://brognolivendas.bitrix24.com.br/crm/type/'+(lan?1048:1046)+'/details/'+encodeURIComponent(c)+'/" target="_blank" rel="noopener noreferrer" aria-label="Abrir '+(lan?"o empreendimento":"o imóvel")+" "+f(c)+' na Gestão de Pauta">'+f(c)+"</a>"}
 function vendasDetalhe(s){
   var PG=50,L=s.slice().sort(function(a,b){var x=a.r?a.r[0]:"",y=b.r?b.r[0]:"";return x<y?1:x>y?-1:0});
-  var key=JSON.stringify([i.per,i.vert,i.eq,i.cf,L.length]);
+  function rr(n){return function(x){var r=x.r||[];return typeof r[n]==="string"?r[n].trim():r[n]}}
+  L=window.__ts.sort(L,"bv",[rr(0),function(x){return String(x.cn||"").trim()},rr(9),rr(11),rr(10),rr(12),function(x){return x.g},function(x){return x.f}],0,-1);
+  var key=JSON.stringify([i.per,i.vert,i.eq,i.cf,L.length,window.__ts.sig("bv")]);
   if(i.vk!==key){i.vk=key;i.vpg=0}
   var pgs=Math.max(1,Math.ceil(L.length/PG));if(!(i.vpg>=0))i.vpg=0;if(i.vpg>pgs-1)i.vpg=pgs-1;
   var ini=i.vpg*PG,fat=0,vgv=0;L.forEach(function(x){fat+=x.f;vgv+=x.g});
@@ -31,7 +33,7 @@ function vendasDetalhe(s){
   function tx(t){return t&&String(t).trim()?f(t):'<span class="vz">—</span>'}
   var h='<div class="page wrap vlist"><section class="vpanel" aria-labelledby="vdt"><div class="vh"><div><h2 id="vdt">Detalhe das vendas</h2><p class="note">'+k(L.length)+(L.length===1?" venda":" vendas")+" no período e nos filtros escolhidos, da mais recente para a mais antiga.</p></div></div>";
   if(!L.length)return h+'<p class="empty">Nenhuma venda neste filtro.</p></section></div>';
-  h+='<div class="tw"><table class="vt"><thead><tr><th>Data</th><th>Corretor</th><th>Código</th><th>Proprietário</th><th>Comprador</th><th>Bairro</th><th class="r">Valor da venda (VGV)</th><th class="r">VGC</th></tr></thead><tbody>';
+  h+='<div class="tw"><table class="vt" data-tsk="bv"><thead><tr><th>Data</th><th>Corretor</th><th>Código</th><th>Proprietário</th><th>Comprador</th><th>Bairro</th><th class="r">Valor da venda (VGV)</th><th class="r">VGC</th></tr></thead><tbody>';
   L.slice(ini,ini+PG).forEach(function(x){
     var r=x.r||[],cod=r[9]||"",emp=r[13]||"",nm=emp&&String(emp).trim()?emp:(x.emp&&x.emp!=="(Em branco)"?x.emp:"");
     var lan=x.vert==="Lançamentos";
