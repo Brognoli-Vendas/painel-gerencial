@@ -21,6 +21,7 @@ import { aplicarModeloColunas, modeloDe } from "@/lib/colunas-modelo";
 import { aplicarExportarCsv } from "@/lib/exportar-csv";
 import { aquecerNegocios } from "@/lib/negocios";
 import { aplicarAtualizar } from "@/lib/atualizar";
+import { aplicarOrdenarTabelas } from "@/lib/ordenar-tabelas";
 
 /** Nome e ícone da aba: o título do esboço antigo fica depois e é ignorado pelo navegador. */
 const CABECA = '<head><meta charset="utf-8">';
@@ -52,8 +53,9 @@ export async function GET(req: Request) {
     if (new URL(req.url).searchParams.has("atz")) await sincronizarDados(); // veio do botão: usa a cópia mais nova do banco
     const usuarios = perfil.admin ? await carregarUsuariosAdmin() : [];
     const dados = restringirDados(await comVendasTemporarias(await carregarDados(perfil), perfil), permissoes);
+    if (permissoes["equipe-desempenho"] !== true) delete dados.cm; // comissões por venda: só para quem vê o Desempenho
     const emDados = await momentoDados();
-    const html = comFaixaDev(aplicarAtualizar(aplicarProntos(aplicarUx(comAjusteCelular(
+    const html = comFaixaDev(aplicarOrdenarTabelas(aplicarAtualizar(aplicarProntos(aplicarUx(comAjusteCelular(
       aplicarRegistroTelas(
         comAba(
           aplicarModeloColunas(aplicarExportarCsv(aplicarEquipeAtivas(aplicarEquipeExtras(aplicarDetalhesVendas(aplicarInicio(
@@ -64,7 +66,7 @@ export async function GET(req: Request) {
           ))))), modeloDe(permissoes)),
         ),
       ),
-    ))), emDados));
+    ))), emDados)));
     return new Response(html, {
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store" },
     });

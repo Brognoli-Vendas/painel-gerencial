@@ -1,5 +1,5 @@
 import "server-only";
-import { agruparHistorico } from "@/lib/historico";
+import { agruparHistorico, codigoAgencia } from "@/lib/historico";
 import { after } from "next/server";
 import { nektSql } from "@/lib/nekt";
 import type { Perfil } from "@/lib/permissions";
@@ -51,6 +51,8 @@ export type Dados = {
   atDesde: string | null;
   /** Índice do corretor numa equipe extinta → índice dele na equipe atual (só para o Desempenho). */
   mapAnt?: Record<number, number>;
+  /** Comissão por venda (só para o Desempenho do corretor): negócio → [comissão do corretor da venda, comissão do agenciador, índice do agenciador (-1 se não houver)]. */
+  cm?: Record<string, [number, number, number]>;
 };
 
 type Bruto = {
@@ -63,6 +65,8 @@ type Bruto = {
   atualizado: string | null;
   /** Minha Equipe: linhas cruas (corretor = id de usuário do Bitrix). Nulo se a consulta falhar. */
   eq?: Equipe | null;
+  /** Comissões por negócio: [negócio, comissão do corretor, comissão do agenciador, id do agenciador no Bitrix]. Opcional. */
+  com?: string[][] | null;
 };
 
 type Equipe = {
@@ -306,6 +310,14 @@ async function buscar(): Promise<Bruto> {
       "LEFT JOIN nekt_trusted.bitrix_spa_1046 s ON CAST(s.id AS varchar) = f.codigo_imovel AND f.natureza_imovel LIKE '%Terceiros%' " +
       "LEFT JOIN nekt_service.cadastro_de_empreendimento e ON CAST(e.id AS varchar) = f.codigo_imovel AND f.natureza_imovel LIKE '%Lan%'",
   ).catch(() => null);
+  // Comissões da venda (corretor e agenciador) e o agenciador principal (campo de usuário múltiplo UF_CRM_1709308466 do negócio: o primeiro é o agenciador; os demais são coagenciadores e não recebem).
+  // Consulta opcional: se falhar, o Desempenho do corretor segue só com o VGC.
+  const com = await nektSql(
+    "SELECT CAST(f.deal_id AS varchar), CAST(coalesce(f.comissao_corretor, 0) AS varchar), CAST(coalesce(f.comissao_agenciador, 0) AS varchar), " +
+      "coalesce(CAST(element_at(d.uf_crm_1709308466, 1) AS varchar), '') " +
+      "FROM nekt_service.fact_fechamentos_final f LEFT JOIN nekt_trusted.bitrix_deals d ON CAST(d.id AS varchar) = CAST(f.deal_id AS varchar) " +
+      "WHERE f.venda_flag = 1 AND " + DIA("f.created_at") + " >= date '2025-01-01'",
+  ).catch(() => null);
   const porNegocio = new Map<string, string[]>();
   if (ext && !ext.truncado) for (const l of ext.linhas) porNegocio.set(l[0], l.slice(1, 6));
   for (const l of vendas.linhas) l.push(...(porNegocio.get(l[12]) ?? ["", "", "", "", ""]));
@@ -337,7 +349,7 @@ async function buscar(): Promise<Bruto> {
   // As equipes oficiais sempre entram, com o nome definido acima (mesmo sem meta ou venda recente).
   for (const [id, t] of Object.entries(EQUIPES)) teams.set(id, t);
 
-  return { teams, vendas: vendas.linhas, metas: metas.linhas, metasPainel: mp ? mp.linhas : null, dim: dim.linhas, atualizado: ult.linhas[0]?.[0] ?? null, eq };
+  return { teams, vendas: vendas.linhas, metas: metas.linhas, metasPainel: mp ? mp.linhas : null, dim: dim.linhas, atualizado: ult.linhas[0]?.[0] ?? null, eq, com: com && !com.truncado ? com.linhas : null };
 }
 
 const TTL_MS = 5 * 60_000; // dados com mais de 5 minutos são renovados em segundo plano
@@ -345,7 +357,7 @@ const RETENTA_MS = 60_000; // depois de uma falha, não insiste na Nekt por 1 mi
 // Chave da cópia no banco. v3: a data da venda passou a ser a de Brasília (antes UTC); a cópia v2 tinha datas em UTC.
 // v4: agenciamentos vendidos sem a carga em lote do Vista. A versão antiga do código segue gravando em v3, sem sobrescrever esta.
 // v5: o cadastro de corretores passou a trazer também os inativos (coluna `active`), para o Desempenho mostrar quem estava ativo em meses anteriores.
-const CHAVE = "bruto-v6";
+const CHAVE = "bruto-v7";
 let cache: { em: number; dado: Bruto } | null = null;
 let voo: Promise<Bruto> | null = null;
 let lendo: Promise<{ em: number; dado: Bruto } | null> | null = null;
@@ -638,19 +650,33 @@ export async function carregarDados(perfil: Perfil): Promise<Dados> {
   // equipe atual dele (a tela esconde as equipes extintas); no BI continua na equipe da época.
   const porNome = new Map<string, number>();
   for (const ix of doCadastro) if (!cors[ix].g && !cors[ix].team.startsWith("ANT-")) porNome.set(cors[ix].nome, ix);
+  // Vale para qualquer equipe anterior (extinta ou não): na análise do corretor entram as vendas feitas em agências onde ele já esteve.
   const mapAnt: Record<number, number> = {};
   cors.forEach((c, ix) => {
-    if (c.team.startsWith("ANT-") && !c.g) {
+    if (!doCadastro.has(ix) && !c.g) {
       const atual = porNome.get(c.nome);
       if (atual !== undefined) mapAnt[ix] = atual;
     }
   });
-  const out: Dados = { hoje: hojeSP(), atualizado: b.atualizado, erro: null, teams, cors, vendas, metas, neg: [], fch: [], est: [], crit: [], pauta: [], pat: [], libs: [], avend: [], aguard: [], prop: null, pri: null, at: null, atDesde: null, mapAnt };
-  if (mostraNumeros && b.eq) montarEquipe(out, b.eq, porUsuario, idsVisiveis);
+  // Comissões por venda: só para negócios que aparecem em `vendas`; o agenciador vira o índice do corretor (cadastro de hoje).
+  let cm: Dados["cm"];
+  if (mostraNumeros && b.com) {
+    const naLista = new Set(vendas.map((v) => v[8]));
+    cm = {};
+    for (const l of b.com) {
+      if (!naLista.has(l[0])) continue;
+      const cv = num(l[1]);
+      const ca = num(l[2]);
+      const ag = l[3] ? (porUsuario.get(l[3]) ?? -1) : -1;
+      if (cv || ca) cm[l[0]] = [cv, ca, ag];
+    }
+  }
+  const out: Dados = { hoje: hojeSP(), atualizado: b.atualizado, erro: null, teams, cors, vendas, metas, neg: [], fch: [], est: [], crit: [], pauta: [], pat: [], libs: [], avend: [], aguard: [], prop: null, pri: null, at: null, atDesde: null, mapAnt, cm };
+  if (mostraNumeros && b.eq) montarEquipe(out, b.eq, porUsuario, idsVisiveis, (i) => cors[i]?.team ?? "");
   return out;
 }
 
-function montarEquipe(out: Dados, e: Equipe, porUsuario: Map<string, number>, equipesVisiveis: Set<string>) {
+function montarEquipe(out: Dados, e: Equipe, porUsuario: Map<string, number>, equipesVisiveis: Set<string>, equipeDe: (i: number) => string) {
   const ix = (u: string) => porUsuario.get(u) ?? -1;
   const empacotar = (linhas: string[][]) => {
     const r: [number, number, string][] = [];
@@ -685,12 +711,15 @@ function montarEquipe(out: Dados, e: Equipe, porUsuario: Map<string, number>, eq
   }
   for (const l of e.pat) {
     const c = ix(l[2]);
-    if (c >= 0) out.pat.push([l[0], l[1], c, l[3], num(l[4])]);
+    if (c >= 0) out.pat.push([l[0], l[1], c, l[3], num(l[4]), ]);
   }
   const visiveis = new Set([...equipesVisiveis].map((x) => x.toUpperCase()));
   for (const l of e.libs) {
-    if (!visiveis.has((l[6] ?? "").toUpperCase())) continue;
     const ags = (l[5] ?? "").split(",").filter(Boolean).map(ix);
-    out.libs.push([l[0], l[1], l[2], l[3], num(l[4]), ags[0] ?? -1, ags.slice(1).filter((x) => x >= 0), l[6].toUpperCase()]);
+    // O agenciamento conta para a equipe do agenciador principal (o primeiro); co-agenciador não conta para a equipe dele.
+    const eqP = ags[0] !== undefined && ags[0] >= 0 ? equipeDe(ags[0]) : "";
+    const eq = (eqP && !eqP.startsWith("ANT-") ? eqP : codigoAgencia(l[6] ?? "")).toUpperCase();
+    if (!visiveis.has(eq)) continue;
+    out.libs.push([l[0], l[1], l[2], l[3], num(l[4]), ags[0] ?? -1, ags.slice(1).filter((x) => x >= 0), eq]);
   }
 }
