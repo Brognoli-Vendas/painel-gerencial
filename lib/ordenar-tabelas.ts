@@ -106,5 +106,14 @@ export function aplicarOrdenarTabelas(entrada: string): string {
   const alvo = "function E(){var e=document.activeElement&&document.activeElement.id;";
   if (html.split(alvo).length !== 2) throw new Error("função de redesenho (E) não encontrada exatamente uma vez");
   html = html.replace(alvo, () => "window.__rr=function(){E()};" + alvo);
+  // Lista "Negócios do corretor": mostra só o que foi recebido no período, ou ganho/perdido no período (o servidor também devolve todos os abertos).
+  const neg =
+    'return seg==="todos"||(seg==="comprador"?x[4]==="0":x[4]==="1")}).map(function(x){return{x:x,s:negSit(x)}})';
+  if (html.split(neg).length !== 2) throw new Error("lista de negócios do corretor não encontrada exatamente uma vez");
+  html = html.replace(
+    neg,
+    () =>
+      'return(x[5]>=r[0]&&x[5]<=r[1]||((x[3]==="S"||x[3]==="F")&&x[6]>=r[0]&&x[6]<=r[1]))&&(seg==="todos"||(seg==="comprador"?x[4]==="0":x[4]==="1"))}).map(function(x){return{x:x,s:negSit(x)}})',
+  );
   return html.slice(0, -fim.length) + "<style>" + CSS + "</style><script>" + JS + "</script>" + fim;
 }
