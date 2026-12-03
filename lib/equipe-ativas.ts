@@ -10,6 +10,9 @@ import "server-only";
  * Equipes extintas (ANT-) nunca aparecem no Desempenho; ex-corretores só aparecem nas equipes que existem hoje.
  * Cadastro repetido (mesmo corretor, mesma equipe, outra vertical por venda de SPE/Lançamentos; ou entrada em equipe extinta) some do
  * Desempenho: as vendas dele já entram no cadastro ativo (window.__vcor).
+ *
+ * Nomenclatura no Desempenho do corretor: "VGC Brognoli", "Valor da Venda", "Comissão da Venda" e "Comissão do Agenciamento".
+ * O quadro "Comissões de agenciamento" segue as mesmas colunas do "Detalhe das vendas", trocando só a comissão de referência.
  */
 const TROCAS: [string, string, number?][] = [
   [
@@ -69,7 +72,7 @@ const TROCAS: [string, string, number?][] = [
   // --- faturamento individual do corretor: comissão de venda + comissão de agenciamento; a equipe segue com o valor geral das vendas ---
   [
     '["vendas","Vendas"],["fat","Faturamento"],["conv","Taxa de conversão"]',
-    '["vendas","Vendas"],["fat","Valor gerado (VGC)"],["cv","Comissão de vendas"],["ca","Comissão de agenciamento"],["cf","Comissão total"],["conv","Taxa de conversão"]',
+    '["vendas","Vendas"],["fat","VGC Brognoli"],["cv","Comissão da Venda"],["ca","Comissão do Agenciamento"],["cf","Comissão total"],["conv","Taxa de conversão"]',
   ],
   [
     'return t==="co"?n?s?a.co:k(a.co):d:',
@@ -91,7 +94,7 @@ const TROCAS: [string, string, number?][] = [
   ],
   [
     `<div><div class="k">Faturamento</div><div class="v num">'+P(d.fat)+'</div><div class="d">'+T(d.fat,l.fat)+'</div></div><div><div class="k">Taxa de conversão</div>`,
-    `<div><div class="k">'+(typeof cor!=="undefined"&&cor?"Valor gerado (VGC)":"Faturamento")+'</div><div class="v num">'+P(d.fat)+'</div><div class="d">'+T(d.fat,l.fat)+'</div></div>'+(typeof cor!=="undefined"&&cor&&d.cf!==undefined?'<div><div class="k">Comissão dele (venda + agenciamento)</div><div class="v num">'+P(d.cf)+'</div><div class="d"><span class="flat">Venda '+P(d.cv)+' · Agenciamento '+P(d.ca)+'</span></div></div>':"")+'<div><div class="k">Taxa de conversão</div>`,
+    `<div><div class="k">'+(typeof cor!=="undefined"&&cor?"VGC Brognoli":"Faturamento")+'</div><div class="v num">'+P(d.fat)+'</div><div class="d">'+T(d.fat,l.fat)+'</div></div>'+(typeof cor!=="undefined"&&cor&&d.cf!==undefined?'<div><div class="k">Comissão total (venda + agenciamento)</div><div class="v num">'+P(d.cf)+'</div><div class="d"><span class="flat">Comissão da Venda '+P(d.cv)+' · Comissão do Agenciamento '+P(d.ca)+'</span></div></div>':"")+'<div><div class="k">Taxa de conversão</div>`,
     2,
   ],
   [
@@ -100,18 +103,20 @@ const TROCAS: [string, string, number?][] = [
   ],
   [
     `<div><div class="k">Faturamento (ano atual)</div><div class="v num">'+P(d.tfa)+'</div>'+fx+'Acumulado em '+new Date().getFullYear()+'</span></div></div></div>'}`,
-    `<div><div class="k">'+(d.tcf!==undefined?"Valor gerado (ano atual)":"Faturamento (ano atual)")+'</div><div class="v num">'+P(d.tfa)+'</div>'+fx+'Acumulado em '+new Date().getFullYear()+'</span></div></div>'+(d.tcf!==undefined?'<div><div class="k">Comissão dele (ano atual)</div><div class="v num">'+P(d.tcf)+'</div>'+fx+'Venda + agenciamento</span></div></div>':"")+'</div>'}`,
+    `<div><div class="k">'+(d.tcf!==undefined?"VGC Brognoli (ano atual)":"Faturamento (ano atual)")+'</div><div class="v num">'+P(d.tfa)+'</div>'+fx+'Acumulado em '+new Date().getFullYear()+'</span></div></div>'+(d.tcf!==undefined?'<div><div class="k">Comissão total (ano atual)</div><div class="v num">'+P(d.tcf)+'</div>'+fx+'Comissão da Venda + Comissão do Agenciamento</span></div></div>':"")+'</div>'}`,
   ],
+  // Quadro de agenciamento: mesmas colunas do detalhe das vendas; só a comissão de referência muda (agenciamento).
   [
     `  h+='<section class="vpanel"><div class="vh"><h2>Detalhe das vendas</h2>`,
     `  var agl=window.__agCom?window.__agCom(e.i).filter(function(y){return y[0]>=r[0]&&y[0]<=r[1]}).sort(function(y,z){return y[0]<z[0]?1:y[0]>z[0]?-1:0}):[];
-  if(agl.length){var agt=0;agl.forEach(function(y){agt+=y[1]});
-    h+='<section class="vpanel"><div class="vh"><h2>Comissões de agenciamento</h2><p class="note">'+k(agl.length)+(agl.length===1?" venda":" vendas")+' de imóveis que ele agenciou, no período. A venda pode ter sido feita por outro corretor.</p></div><div class="tw"><table class="vt"><thead><tr><th>Data</th><th>Card</th><th>Código</th><th class="r">VGC da venda</th><th class="r">Comissão de agenciamento</th></tr></thead><tbody>'+agl.slice(0,50).map(function(y){var v=y[2];return'<tr><td class="num">'+negData(String(y[0]))+'</td><td class="num">'+(v[8]?'<a class="nl" href="https://brognolivendas.bitrix24.com.br/crm/deal/details/'+encodeURIComponent(v[8])+'/" target="_blank" rel="noopener noreferrer">'+f(v[8])+"</a>":'<span class="vz">—</span>')+'</td><td class="num">'+(v[9]?f(v[9]):'<span class="vz">—</span>')+'</td><td class="num r">'+mfm(v[7])+'</td><td class="num r">'+mfm(y[1])+"</td></tr>"}).join("")+'</tbody><tfoot><tr><td colspan="4">Total do período ('+k(agl.length)+')</td><td class="num r">'+mfm(agt)+"</td></tr></tfoot></table></div></section>"}
+  if(agl.length){var agt=0,agv=0,agf=0;agl.forEach(function(y){agt+=y[1];agv+=y[2][6];agf+=y[2][7]});
+    var agx=function(t){return t&&String(t).trim()?f(t):'<span class="vz">—</span>'};
+    h+='<section class="vpanel"><div class="vh"><h2>Comissões de agenciamento</h2><p class="note">'+k(agl.length)+(agl.length===1?" venda":" vendas")+' de imóveis que ele agenciou, no período. A venda pode ter sido feita por outro corretor.</p></div><div class="tw"><table class="vt"><thead><tr><th>Data</th><th>Card</th><th>Código</th><th>Proprietário</th><th>Comprador</th><th>Bairro</th><th class="r">Valor da Venda</th><th class="r">VGC Brognoli</th><th class="r">Comissão do Agenciamento</th></tr></thead><tbody>'+agl.slice(0,50).map(function(y){var v=y[2];return'<tr><td class="num">'+negData(String(y[0]))+'</td><td class="num">'+(v[8]?'<a class="nl" href="https://brognolivendas.bitrix24.com.br/crm/deal/details/'+encodeURIComponent(v[8])+'/" target="_blank" rel="noopener noreferrer">'+f(v[8])+"</a>":'<span class="vz">—</span>')+'</td><td class="num">'+(v[9]?f(v[9]):'<span class="vz">—</span>')+'</td><td>'+agx(v[11])+'</td><td>'+agx(v[10])+'</td><td>'+agx(v[12])+'</td><td class="num r">'+mfm(v[6])+'</td><td class="num r">'+mfm(v[7])+'</td><td class="num r">'+mfm(y[1])+"</td></tr>"}).join("")+'</tbody><tfoot><tr><td colspan="6">Total do período ('+k(agl.length)+')</td><td class="num r">'+mfm(agv)+'</td><td class="num r">'+mfm(agf)+'</td><td class="num r">'+mfm(agt)+"</td></tr></tfoot></table></div></section>"}
   h+='<section class="vpanel"><div class="vh"><h2>Detalhe das vendas</h2>`,
   ],
   [
     `<th>Card</th><th>Código</th><th>Proprietário</th><th>Comprador</th><th>Bairro</th><th class="r">Valor da venda (VGV)</th><th class="r">VGC</th></tr></thead>`,
-    `<th>Card</th><th>Código</th><th>Proprietário</th><th>Comprador</th><th>Bairro</th><th class="r">Valor da venda (VGV)</th><th class="r">VGC</th><th class="r">Comissão dele</th></tr></thead>`,
+    `<th>Card</th><th>Código</th><th>Proprietário</th><th>Comprador</th><th>Bairro</th><th class="r">Valor da Venda</th><th class="r">VGC Brognoli</th><th class="r">Comissão da Venda</th></tr></thead>`,
   ],
   [
     `<td class="num r">'+mfm(y[6])+'</td><td class="num r">'+mfm(y[7])+"</td></tr>"});`,
