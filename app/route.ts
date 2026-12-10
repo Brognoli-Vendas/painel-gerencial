@@ -9,6 +9,7 @@ import { carregarUsuariosAdmin } from "@/lib/usuarios-admin";
 import { aplicarPermissoes, restringirDados } from "@/lib/permissoes-cliente";
 import { comAjusteCelular } from "@/lib/mobile-css";
 import { aplicarUx } from "@/lib/trocas-ux";
+import { aplicarMenuCelular } from "@/lib/mobile-nav";
 import { marcarAbertura } from "@/lib/acesso";
 import { aplicarRegistroTelas } from "@/lib/acesso-cliente";
 import { aplicarProntos } from "@/lib/prontos";
@@ -56,7 +57,7 @@ export async function GET(req: Request) {
     const dados = restringirDados(await comVendasTemporarias(await carregarDados(perfil), perfil), permissoes);
     if (permissoes["equipe-desempenho"] !== true) delete dados.cm; // comissões por venda: só para quem vê o Desempenho
     const emDados = await momentoDados();
-    const html = comFaixaDev(aplicarOrdenarTabelas(aplicarAtualizar(aplicarProntos(aplicarUx(comAjusteCelular(
+    const html = comFaixaDev(aplicarOrdenarTabelas(aplicarAtualizar(aplicarProntos(aplicarMenuCelular(aplicarUx(comAjusteCelular(
       aplicarRegistroTelas(
         comAba(
           aplicarModeloColunas(aplicarExportarCsv(aplicarEquipeAtivas(aplicarEquipePauta(aplicarEquipeExtras(aplicarDetalhesVendas(aplicarInicio(
@@ -67,7 +68,7 @@ export async function GET(req: Request) {
           )))))), modeloDe(permissoes)),
         ),
       ),
-    ))), emDados)));
+    )))), emDados)));
     return new Response(html, {
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store" },
     });
