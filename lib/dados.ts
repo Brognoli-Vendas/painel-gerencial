@@ -38,7 +38,7 @@ export type Dados = {
   /** Imóveis liberados em pauta: [data, código, título, bairro e cidade, valor, responsável, coagenciadores, equipe] */
   libs: [string, string, string, string, number, number, number[], string][];
   /** Todos os imóveis em pauta (etapa Imóveis em pauta), um por linha: [código, título, bairro e cidade, valor, última atualização, dias em pauta, dias sem atualização, sem proprietário 1/0, cadastro completo 1/0, agenciadores (índices de corretor)]. Nulo se a cópia ainda não tem a lista. */
-  ptl: [string, string, string, string, string, string, string, string, string, number[]][] | null;
+  ptl: [string, string, string, string, string, string, string, string, string, number[], string][] | null;
   /** Imóveis por etapa da Gestão de pauta, por corretor (agenciador): [corretor, "etapa|n;etapa|n"]. Nulo se a cópia ainda não tem. */
   etp: [number, string][] | null;
   /** Agenciamentos vendidos: [corretor, 0, "AAAA-MM-DD,n;..."] */
@@ -203,14 +203,14 @@ async function buscarEquipe(): Promise<Equipe> {
       `WHERE d.tipo_lead IN ${TIPOS} AND NOT (d.source_id IN ('63','UC_J4FSTS','UC_AIFPIT') OR (d.tipo_lead = 'Proprietário' AND d.source_id = '1')) GROUP BY 1,2,3) ` +
       `SELECT u, k, array_join(array_agg(concat(CAST(dd AS varchar), ',', CAST(n AS varchar), ',', CAST(round(s) AS varchar), ',', CAST(ok AS varchar))), ';') FROM b GROUP BY 1,2`,
   ).catch(() => null);
-  // Lista completa dos imóveis em pauta: a Nekt corta cada resposta em 1.000 linhas, então a lista vem em partes pelo resto do código ÷ 10.
-  const ptlP = Promise.all(Array.from({ length: 10 }, (_, k) =>
+  // Lista completa dos imóveis em pauta, de todas as etapas: a Nekt corta cada resposta em 1.000 linhas, então a lista vem em partes pelo resto do código ÷ 24.
+  const ptlP = Promise.all(Array.from({ length: 24 }, (_, k) =>
     nektSql(
       `SELECT CAST(id AS varchar), substr(coalesce(ufcrm10titulo, title, ''), 1, 70), trim(concat(coalesce(ufcrm10bairro,''), ', ', coalesce(ufcrm10cidade,''))), ` +
         `CAST(coalesce(ufcrm10valorvenda_2,0) AS varchar), CAST(date(updatedtime) AS varchar), CAST(${DIAS_PAUTA} AS varchar), CAST(date_diff('day', updatedtime, now()) AS varchar), ` +
         `CASE WHEN coalesce(cardinality(ufcrm10proprietarios),0) = 0 THEN '1' ELSE '0' END, CASE WHEN ${CADASTRO_OK} THEN '1' ELSE '0' END, ` +
-        `array_join(transform(ufcrm10agenciador, x -> CAST(x AS varchar)), ',') FROM ${PAUTA} ` +
-        `WHERE stageid = 'DT1046_20:NEW' AND coalesce(cardinality(ufcrm10agenciador),0) > 0 AND mod(id, 10) = ${k}`,
+        `array_join(transform(ufcrm10agenciador, x -> CAST(x AS varchar)), ','), replace(stageid, 'DT1046_20:', '') FROM ${PAUTA} ` +
+        `WHERE stageid IN ('DT1046_20:UC_ATUQQS','DT1046_20:NEW','DT1046_20:UC_D1I944','DT1046_20:PREPARATION','DT1046_20:CLIENT','DT1046_20:UC_26G54N','DT1046_20:UC_X9U5J0') AND coalesce(cardinality(ufcrm10agenciador),0) > 0 AND mod(id, 24) = ${k}`,
     ),
   )).catch(() => null);
   const etpP = nektSql(
@@ -746,7 +746,7 @@ function montarEquipe(out: Dados, e: Equipe, porUsuario: Map<string, number>, eq
     out.ptl = [];
     for (const l of e.ptl) {
       const ags = (l[9] ?? "").split(",").filter(Boolean).map(ix).filter((c) => c >= 0);
-      if (ags.length) out.ptl.push([l[0], l[1], l[2], l[3], l[4], l[5], l[6], l[7], l[8], ags]);
+      if (ags.length) out.ptl.push([l[0], l[1], l[2], l[3], l[4], l[5], l[6], l[7], l[8], ags, l[10] ?? "NEW"]);
     }
   }
   if (e.etp) {
