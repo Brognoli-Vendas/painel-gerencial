@@ -37,6 +37,10 @@ export type Dados = {
   pat: [string, string, number, string, number][];
   /** Imóveis liberados em pauta: [data, código, título, bairro e cidade, valor, responsável, coagenciadores, equipe] */
   libs: [string, string, string, string, number, number, number[], string][];
+  /** Todos os imóveis em pauta (etapa Imóveis em pauta), um por linha: [código, título, bairro e cidade, valor, última atualização, dias em pauta, dias sem atualização, sem proprietário 1/0, cadastro completo 1/0, agenciadores (índices de corretor)]. Nulo se a cópia ainda não tem a lista. */
+  ptl: [string, string, string, string, string, string, string, string, string, number[]][] | null;
+  /** Imóveis por etapa da Gestão de pauta, por corretor (agenciador): [corretor, "etapa|n;etapa|n"]. Nulo se a cópia ainda não tem. */
+  etp: [number, string][] | null;
   /** Agenciamentos vendidos: [corretor, 0, "AAAA-MM-DD,n;..."] */
   avend: [number, number, string][];
   /** Aguardando atendimento: [card, título, corretor, funil, minutos na etapa, N=iniciar atendimento / S=sem atuação] */
@@ -78,6 +82,10 @@ type Equipe = {
   venda: string[][];
   pat: string[][];
   libs: string[][];
+  /** Lista completa dos imóveis em pauta (ver Dados.ptl); a última coluna traz os agenciadores separados por vírgula. */
+  ptl?: string[][] | null;
+  /** Imóveis por etapa e agenciador: [usuário, "etapa|n;etapa|n"]. */
+  etp?: string[][] | null;
   /** Agenciamentos vendidos por corretor (SPA Imóvel, etapa vendido). */
   avend: string[][];
   /** Negócios parados em "Iniciar Atendimento" ou "Sem atuação do corretor" (SLA vencido). */
@@ -195,6 +203,22 @@ async function buscarEquipe(): Promise<Equipe> {
       `WHERE d.tipo_lead IN ${TIPOS} AND NOT (d.source_id IN ('63','UC_J4FSTS','UC_AIFPIT') OR (d.tipo_lead = 'Proprietário' AND d.source_id = '1')) GROUP BY 1,2,3) ` +
       `SELECT u, k, array_join(array_agg(concat(CAST(dd AS varchar), ',', CAST(n AS varchar), ',', CAST(round(s) AS varchar), ',', CAST(ok AS varchar))), ';') FROM b GROUP BY 1,2`,
   ).catch(() => null);
+  // Lista completa dos imóveis em pauta: a Nekt corta cada resposta em 1.000 linhas, então a lista vem em partes pelo resto do código ÷ 10.
+  const ptlP = Promise.all(Array.from({ length: 10 }, (_, k) =>
+    nektSql(
+      `SELECT CAST(id AS varchar), substr(coalesce(ufcrm10titulo, title, ''), 1, 70), trim(concat(coalesce(ufcrm10bairro,''), ', ', coalesce(ufcrm10cidade,''))), ` +
+        `CAST(coalesce(ufcrm10valorvenda_2,0) AS varchar), CAST(date(updatedtime) AS varchar), CAST(${DIAS_PAUTA} AS varchar), CAST(date_diff('day', updatedtime, now()) AS varchar), ` +
+        `CASE WHEN coalesce(cardinality(ufcrm10proprietarios),0) = 0 THEN '1' ELSE '0' END, CASE WHEN ${CADASTRO_OK} THEN '1' ELSE '0' END, ` +
+        `array_join(transform(ufcrm10agenciador, x -> CAST(x AS varchar)), ',') FROM ${PAUTA} ` +
+        `WHERE stageid = 'DT1046_20:NEW' AND coalesce(cardinality(ufcrm10agenciador),0) > 0 AND mod(id, 10) = ${k}`,
+    ),
+  )).catch(() => null);
+  const etpP = nektSql(
+    `SELECT u, array_join(array_agg(concat(stageid, '|', CAST(n AS varchar))), ';') FROM (` +
+      `SELECT CAST(uag AS varchar) u, stageid, count(*) n FROM ${PAUTA} CROSS JOIN UNNEST(ufcrm10agenciador) AS ag(uag) ` +
+      `WHERE stageid IN ('DT1046_20:UC_ATUQQS','DT1046_20:NEW','DT1046_20:UC_D1I944','DT1046_20:PREPARATION','DT1046_20:CLIENT','DT1046_20:UC_26G54N','DT1046_20:UC_X9U5J0') ` +
+      `AND coalesce(cardinality(ufcrm10agenciador),0) > 0 GROUP BY 1,2) GROUP BY 1`,
+  ).catch(() => null);
   const [neg, fch, est, crit, pauta, venda, pat, libsMes, avend, aguard] = await Promise.all([
     nektSql(
       `WITH b AS (SELECT CAST(assigned_by_id AS varchar) u, ${FUNIL} k, ${balde("date_create")} d, count(*) c FROM nekt_service.fact_deals ` +
@@ -263,6 +287,8 @@ async function buscarEquipe(): Promise<Equipe> {
   ]);
   const prop = await propP;
   const pri = await priP;
+  const ptlR = await ptlP;
+  const etpR = await etpP;
   const atR = await rpc<{ u: string; k: number; dados: string; desde: string }[]>("atend_resumo", {}, true);
   for (const r of [neg, fch, est, crit, pauta, venda, pat, avend, aguard, ...libsMes]) if (r.truncado) throw new Error("Nekt devolveu resultado parcial (equipe).");
   if (libsMes.some((r) => r.linhas.length >= 1000)) throw new Error("Um mês de imóveis liberados chegou ao limite de 1.000 linhas.");
@@ -271,6 +297,9 @@ async function buscarEquipe(): Promise<Equipe> {
     neg: neg.linhas, fch: fch.linhas, est: est.linhas, crit: crit.linhas, pauta: pauta.linhas, venda: venda.linhas, pat: pat.linhas,
     libs: libsMes.flatMap((x) => x.linhas), avend: avend.linhas, aguard: aguard.linhas, prop: prop ? prop.linhas : null, pri: pri ? pri.linhas : null,
     at: atR ? atR.map((r) => [r.u, String(r.k), r.dados]) : null, atDesde: atR?.[0]?.desde ?? null,
+    // Parcial (cortado pela Nekt) vale como ausente: a tela usa a busca direta no lugar de mostrar lista incompleta.
+    ptl: ptlR && !ptlR.some((r) => r.truncado || r.linhas.length >= 1000) ? ptlR.flatMap((r) => r.linhas) : null,
+    etp: etpR && !etpR.truncado ? etpR.linhas : null,
   };
 }
 
@@ -557,7 +586,7 @@ const num = (s: string) => {
 
 /** Monta os dados que este usuário pode ver (nada além do escopo dele sai do servidor). */
 export async function carregarDados(perfil: Perfil): Promise<Dados> {
-  const vazio: Dados = { hoje: hojeSP(), atualizado: null, erro: null, teams: [], cors: [], vendas: [], metas: [], neg: [], fch: [], est: [], crit: [], pauta: [], pat: [], libs: [], avend: [], aguard: [], prop: null, pri: null, at: null, atDesde: null };
+  const vazio: Dados = { hoje: hojeSP(), atualizado: null, erro: null, teams: [], cors: [], vendas: [], metas: [], neg: [], fch: [], est: [], crit: [], pauta: [], pat: [], libs: [], ptl: null, etp: null, avend: [], aguard: [], prop: null, pri: null, at: null, atDesde: null };
   let b: Bruto;
   try {
     b = agruparHistorico(await bruto());
@@ -671,7 +700,7 @@ export async function carregarDados(perfil: Perfil): Promise<Dados> {
       if (cv || ca) cm[l[0]] = [cv, ca, ag];
     }
   }
-  const out: Dados = { hoje: hojeSP(), atualizado: b.atualizado, erro: null, teams, cors, vendas, metas, neg: [], fch: [], est: [], crit: [], pauta: [], pat: [], libs: [], avend: [], aguard: [], prop: null, pri: null, at: null, atDesde: null, mapAnt, cm };
+  const out: Dados = { hoje: hojeSP(), atualizado: b.atualizado, erro: null, teams, cors, vendas, metas, neg: [], fch: [], est: [], crit: [], pauta: [], pat: [], libs: [], ptl: null, etp: null, avend: [], aguard: [], prop: null, pri: null, at: null, atDesde: null, mapAnt, cm };
   if (mostraNumeros && b.eq) montarEquipe(out, b.eq, porUsuario, idsVisiveis, (i) => cors[i]?.team ?? "");
   return out;
 }
@@ -712,6 +741,20 @@ function montarEquipe(out: Dados, e: Equipe, porUsuario: Map<string, number>, eq
   for (const l of e.pat) {
     const c = ix(l[2]);
     if (c >= 0) out.pat.push([l[0], l[1], c, l[3], num(l[4]), ]);
+  }
+  if (e.ptl) {
+    out.ptl = [];
+    for (const l of e.ptl) {
+      const ags = (l[9] ?? "").split(",").filter(Boolean).map(ix).filter((c) => c >= 0);
+      if (ags.length) out.ptl.push([l[0], l[1], l[2], l[3], l[4], l[5], l[6], l[7], l[8], ags]);
+    }
+  }
+  if (e.etp) {
+    out.etp = [];
+    for (const l of e.etp) {
+      const c = ix(l[0]);
+      if (c >= 0) out.etp.push([c, l[1]]);
+    }
   }
   const visiveis = new Set([...equipesVisiveis].map((x) => x.toUpperCase()));
   for (const l of e.libs) {
