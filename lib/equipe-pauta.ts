@@ -15,6 +15,16 @@ function pautaM(c,PD,LB){
   return{n:x[1],sp:x[2],cad:x[3],p60:x[4],mx:x[5],cod:x[6],ult:x[7],vs:x[8],vn:x[9],e30:x[10],lr:lb.r,lc:lb.c,lv:lb.v}}
 function pautaSoma(a,b){["n","sp","cad","p60","vs","vn","e30","lr","lc","lv"].forEach(function(q){a[q]=(a[q]||0)+(b[q]||0)});
   if((b.mx||0)>(a.mx||0)){a.mx=b.mx;a.cod=b.cod}return a}
+function pautaCsvReg(k,fn){(window.__pcsv||(window.__pcsv={}))[k]=fn}
+function pautaCsvBtn(k){return window.__okAcao&&window.__okAcao("act-csv")?'<div style="display:flex;justify-content:flex-end;margin:8px 0"><button class="btn ghost" data-pcsv="'+k+'">Exportar CSV</button></div>':""}
+function pautaCsvLinhas(h){var tb=document.createElement("tbody");tb.innerHTML=h;return[].map.call(tb.rows,function(tr){return[].map.call(tr.cells,function(td){return(td.textContent||"").replace(/\s+/g," ").trim().replace(/^R\$\s*/,"")})})}
+function pautaCsvBaixar(k){
+  var fn=(window.__pcsv||{})[k];if(!fn)return;var g=fn(),L=pautaCsvLinhas("<tr>"+g.cab+"</tr>").concat(pautaCsvLinhas(g.rows.join("")));
+  var csv=L.map(function(l){return l.map(function(v){v=String(v==null?"":v);return/[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(";")}).join("\r\n");
+  var d=new Date(),dia=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  var u=URL.createObjectURL(new Blob([String.fromCharCode(65279)+csv],{type:"text/csv;charset=utf-8"})),an=document.createElement("a");
+  an.href=u;an.download="gestao-pauta-"+k+"-"+dia+".csv";document.body.appendChild(an);an.click();
+  setTimeout(function(){an.remove();URL.revokeObjectURL(u)},1500)}
 function pautaLib(r){
   var LB={};
   (window.__DADOS.libs||[]).forEach(function(l){
@@ -77,7 +87,7 @@ function pautaCtx(){
   cs.forEach(function(c){if(tsF.some(function(t){return t.id===c.team}))setF[c.i]=1});
   return{r:r,PD:PD,ts:ts,cs:cs,eq:eq,tot:tot,lib:lib,libEq:libEq,st0:st0,tsF:tsF,setF:setF,idsUF:idsUF,NM:NM,TNu:TNu}}
 function pautaSemDados(){return'<div class="page wrap"><p class="empty">Os dados de pauta não estão disponíveis agora.</p></div>'}
-function pautaCab(rota,titulo,sub){var u=U(rota);if(u.indexOf('class="f')<0)u="";return'<div class="page wrap">'+G(titulo,sub,!1)+u}
+function pautaCab(rota,titulo,sub){var u=U(rota);if(!/class="f[ "]/.test(u))u="";return'<div class="page wrap">'+G(titulo,sub,!1)+u}
 function telaPautaVisao(){
   var X=pautaCtx();if(!X)return pautaSemDados();
   var r=X.r,PD=X.PD,ts=X.ts,eq=X.eq,tot=X.tot,lib=X.lib,st0=X.st0,so=i.psort||(i.psort={c:"nome",d:1});
@@ -179,8 +189,9 @@ function pautaBind(){if(window.__pcOn)return;window.__pcOn=1;
     window.__pqT=setTimeout(function(){i.pqt=String(t.value||"");i.ppg=0;E();var n=document.getElementById("p-q");if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}},120)},!0);
   document.addEventListener("keydown",function(ev){if((ev.key==="Enter"||ev.key===" ")&&ev.target&&ev.target.getAttribute&&ev.target.getAttribute("data-pf")){ev.preventDefault();ev.target.click()}},!0);
   document.addEventListener("click",function(ev){
-  var b=ev.target.closest&&ev.target.closest("[data-pst],[data-ppg],[data-lpg],[data-pretry],[data-pf],[data-pclr]");if(!b||b.disabled)return;
+  var b=ev.target.closest&&ev.target.closest("[data-pst],[data-ppg],[data-lpg],[data-pretry],[data-pf],[data-pclr],[data-pcsv]");if(!b||b.disabled)return;
   var q=b.dataset,rolar=!1;ev.stopPropagation();
+  if(q.pcsv){if(window.__okAcao&&window.__okAcao("act-csv"))pautaCsvBaixar(q.pcsv);return}
   if(q.pf){pautaFiltro(q.pf);if(i.route==="pauta-visao")return le(q.pf.charAt(0)==="r"?"pauta-liberados":"pauta-imoveis");rolar=!0}
   else if(q.pclr){i.pst="todos";i.pteam="";i.lrole="";i.pcor="";i.pqt="";i.ppg=0;i.lpg=0}
   else if(q.pst){i.pst=q.pst;i.ppg=0}
@@ -207,7 +218,7 @@ function pautaCorretor(e){
   return h+"</div>"}
 var PET=[["UC_ATUQQS","Em cadastro"],["NEW","Imóveis em pauta"],["UC_D1I944","Disponível - Sem publicação"],["PREPARATION","Corretor: atualizar cadastro"],["CLIENT","Gestor: atualização cadastral"],["UC_26G54N","Imóveis em negociação"],["UC_X9U5J0","Imóveis suspensos"]];
 function pautaEtapas(e){
-  var D0=window.__DADOS||{};if(!Array.isArray(D0.etp))return"";
+  var D0=window.__DADOS||{};if(!Array.isArray(D0.etp))return'<section class="vpanel"><div class="vh"><h2>Imóveis por etapa</h2><p class="note">Situação atual da pauta do corretor</p></div><p class="empty">Etapas ainda sendo atualizadas. Recarregue a página em alguns minutos.</p></section>';
   var M={};D0.etp.forEach(function(r){if(r[0]===e.i)String(r[1]).split(";").forEach(function(q){var p=q.split("|");M[p[0].replace("DT1046_20:","")]=+p[1]||0})});
   return'<section class="vpanel"><div class="vh"><h2>Imóveis por etapa</h2><p class="note">Situação atual da pauta do corretor</p></div>'+pFun(PET.map(function(z){return[z[1],M[z[0]]||0,""]}))+"</section>"}
 function pautaSit(x){var o=[];if(x[7]==="1")o.push("sp");if(x[8]!=="1"&&x[7]!=="1")o.push("inc");if(+x[6]>60)o.push("old");return o}
@@ -224,13 +235,17 @@ function pautaLista(d,eq){
   var sg=key+"|"+window.__ts.sig(key)+"|"+st+"|"+tm+"|"+pc+"|"+qt;if(i.psk!==sg){i.psk=sg;i.ppg=0}
   var PG=pautaPg(V.length,i.ppg,"ppg",50);i.ppg=PG.cur;var ini=PG.ini,nc=eq?9:7;
   var h='<div class="tabs" role="group" aria-label="Situação dos imóveis">'+PQ_ST.map(function(z2){return'<button data-pst="'+z2[0]+'" aria-pressed="'+(st===z2[0])+'" class="'+(st===z2[0]?"on":"")+'">'+z2[1]+' <span class="k">'+k(n[z2[0]])+"</span></button>"}).join("")+"</div>";
-  h+='<div class="tw"><table class="nt" data-tsk="'+key+'"><thead><tr><th>Código</th><th>Imóvel</th><th>Bairro e cidade</th><th class="r">Valor de venda</th><th>Última atualização</th><th class="r">Dias em pauta</th>'+(eq?"<th>Corretor</th><th>Equipe</th>":"")+"<th>Situação</th></tr></thead><tbody>";
-  if(!V.length)h+='<tr><td colspan="'+nc+'" class="empty">Nenhum imóvel neste filtro.</td></tr>';
-  V.slice(ini,ini+50).forEach(function(y){var x=y.x,t=[];
+  var cab='<th>Código</th><th>Imóvel</th><th>Bairro e cidade</th><th class="r">Valor de venda</th><th>Última atualização</th><th class="r">Dias em pauta</th>'+(eq?"<th>Corretor</th><th>Equipe</th>":"")+"<th>Situação</th>";
+  function lin(y){var x=y.x,t=[];
     if(y.s.indexOf("sp")>-1)t.push('<span class="tag" style="background:#F6E0DA;color:#8C3420">Sem proprietário</span>');
     if(y.s.indexOf("inc")>-1)t.push('<span class="tag" style="background:#FBEFD0;color:#7A5410">Cadastro incompleto</span>');
     if(y.s.indexOf("old")>-1)t.push('<span class="tag" style="background:#FBEFD0;color:#7A5410">+60 dias</span>');
-    h+='<tr><td class="num"><a class="nl" href="https://brognolivendas.bitrix24.com.br/crm/type/1046/details/'+encodeURIComponent(x[0])+'/" target="_blank" rel="noopener noreferrer" aria-label="Abrir o imóvel '+f(x[0])+' no Bitrix">'+f(x[0])+"</a></td><td>"+f(x[1]||"(sem título)")+"</td><td>"+(x[2]&&x[2]!==","?f(x[2]):'<span class="vz">—</span>')+'</td><td class="num r">'+(+x[3]?P(+x[3]):'<span class="vz">—</span>')+'</td><td class="num">'+negData(x[4])+'</td><td class="num r">'+k(+x[5])+"</td>"+(eq?"<td>"+f(x[9]||"—")+"</td><td>"+f(x[10]||"—")+"</td>":"")+"<td>"+(t.length?t.join(" "):'<span class="tag on">Em dia</span>')+"</td></tr>"});
+    return'<tr><td class="num"><a class="nl" href="https://brognolivendas.bitrix24.com.br/crm/type/1046/details/'+encodeURIComponent(x[0])+'/" target="_blank" rel="noopener noreferrer" aria-label="Abrir o imóvel '+f(x[0])+' no Bitrix">'+f(x[0])+"</a></td><td>"+f(x[1]||"(sem título)")+"</td><td>"+(x[2]&&x[2]!==","?f(x[2]):'<span class="vz">—</span>')+'</td><td class="num r">'+(+x[3]?P(+x[3]):'<span class="vz">—</span>')+'</td><td class="num">'+negData(x[4])+'</td><td class="num r">'+k(+x[5])+"</td>"+(eq?"<td>"+f(x[9]||"—")+"</td><td>"+f(x[10]||"—")+"</td>":"")+"<td>"+(t.length?t.join(" "):'<span class="tag on">Em dia</span>')+"</td></tr>"}
+  pautaCsvReg(key,function(){return{cab:cab,rows:V.map(lin)}});
+  h+=pautaCsvBtn(key);
+  h+='<div class="tw"><table class="nt" data-tsk="'+key+'"><thead><tr>'+cab+"</tr></thead><tbody>";
+  if(!V.length)h+='<tr><td colspan="'+nc+'" class="empty">Nenhum imóvel neste filtro.</td></tr>';
+  V.slice(ini,ini+50).forEach(function(y){h+=lin(y)});
   h+="</tbody></table></div>"+PG.nav;
   if(d.mais)h+='<p class="note" style="margin-top:10px">Mostrando os '+k(d.lim||800)+" imóveis mais antigos em pauta.</p>";
   return h}
@@ -238,7 +253,8 @@ function pautaLibTabela(L,cab,key,gs,defC,linha,vazio,antes){
   var role=i.lrole||"",sg=key+"|"+window.__ts.sig(key)+"|"+role+"|"+(i.pteam||"");if(i.lsk!==sg){i.lsk=sg;i.lpg=0}
   L=window.__ts.sort(L,key,gs,defC,-1);
   var PG=pautaPg(L.length,i.lpg,"lpg",50);i.lpg=PG.cur;
-  var h='<div class="tw"><table class="nt" data-tsk="'+key+'"><thead><tr>'+cab+"</tr></thead><tbody>";
+  pautaCsvReg(key,function(){return{cab:cab,rows:L.map(linha)}});
+  var h=pautaCsvBtn(key)+'<div class="tw"><table class="nt" data-tsk="'+key+'"><thead><tr>'+cab+"</tr></thead><tbody>";
   if(!L.length)h+='<tr><td colspan="'+antes+'" class="empty">'+vazio+"</td></tr>";
   L.slice(PG.ini,PG.ini+50).forEach(function(y){h+=linha(y)});
   return h+"</tbody></table></div>"+PG.nav}
