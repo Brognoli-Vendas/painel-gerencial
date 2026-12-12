@@ -18,6 +18,7 @@ import { aplicarInicio } from "@/lib/inicio";
 import { aplicarDetalhesVendas } from "@/lib/detalhes-vendas";
 import { aplicarEquipeExtras } from "@/lib/equipe-extras";
 import { aplicarEquipePauta } from "@/lib/equipe-pauta";
+import { aplicarPermissaoPauta } from "@/lib/pauta-permissao";
 import { aplicarEquipeAtivas } from "@/lib/equipe-ativas";
 import { aplicarModeloColunas, modeloDe } from "@/lib/colunas-modelo";
 import { aplicarExportarCsv } from "@/lib/exportar-csv";
@@ -60,12 +61,12 @@ export async function GET(req: Request) {
     const html = comFaixaDev(aplicarOrdenarTabelas(aplicarAtualizar(aplicarProntos(aplicarMenuCelular(aplicarUx(comAjusteCelular(
       aplicarRegistroTelas(
         comAba(
-          aplicarModeloColunas(aplicarExportarCsv(aplicarEquipeAtivas(aplicarEquipePauta(aplicarEquipeExtras(aplicarDetalhesVendas(aplicarInicio(
+          aplicarModeloColunas(aplicarExportarCsv(aplicarEquipeAtivas(aplicarPermissaoPauta(aplicarEquipePauta(aplicarEquipeExtras(aplicarDetalhesVendas(aplicarInicio(
             aplicarPermissoes(
               aplicarPaginacaoUsuarios(aplicarAdmin(aplicarHist(aplicarExtras(aplicarSessao(await lerEsboco(), perfil, dados))), usuarios)),
               permissoes,
             ),
-          )))))), modeloDe(permissoes)),
+          ))))))), modeloDe(permissoes)),
         ),
       ),
     )))), emDados)));
