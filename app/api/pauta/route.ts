@@ -27,7 +27,7 @@ const VALIDADE_MS = 3 * 60_000;
  */
 export async function GET(req: Request) {
   const { perfil, permissoes } = await exigirSessao();
-  if (permissoes["equipe-desempenho"] !== true) return json({ erro: "sem permissão" }, 403);
+  if (permissoes["equipe-desempenho"] !== true && permissoes["pauta-gestao"] !== true) return json({ erro: "sem permissão" }, 403);
   const u = new URL(req.url).searchParams;
   const nome = (u.get("n") ?? "").slice(0, 120);
   const equipe = (u.get("t") ?? "").slice(0, 40);
