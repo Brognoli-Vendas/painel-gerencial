@@ -14,7 +14,7 @@ export async function POST(req: Request) {
     // corpo inválido: ignora
   }
   const rotulo = rotuloDaTela(tela);
-  const base = tela === "equipe-detalhe" ? "equipe-desempenho" : tela;
+  const base = tela === "equipe-detalhe" ? "equipe-desempenho" : tela.startsWith("pauta-") ? "pauta-gestao" : tela;
   if (!rotulo || permissoes[base] !== true) return new Response(null, { status: 204 });
   const supabase = await createClient();
   await supabase.from("registros_acesso").insert({ usuario_id: perfil.id, evento: "visualizacao_tela", tela: rotulo });

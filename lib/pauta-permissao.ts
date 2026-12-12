@@ -1,0 +1,33 @@
+import "server-only";
+
+/**
+ * Permissão própria da Gestão de pauta (chave "pauta-gestao"). Antes, as telas do menu Gestão de pauta valiam para
+ * quem tinha o Desempenho por corretor. Agora aparecem na lista de telas da tela de usuários, vêm DESLIGADAS para todos (só quem recebe a permissão na tela de usuários vê o menu), e o menu e as três telas dependem só dela. Aplicado depois de aplicarEquipePauta.
+ * Se um ponto de troca não for achado exatamente uma vez, falha fechado.
+ */
+const TROCAS: [string, string][] = [
+  // quem pode abrir cada tela
+  [
+    '((e==="equipe-detalhe"||e==="equipe-atendimentos"||e==="equipe-corretor"||String(e).indexOf("pauta-")===0)?P["equipe-desempenho"]===true:P[e]===true)',
+    '((e==="equipe-detalhe"||e==="equipe-atendimentos"||e==="equipe-corretor")?P["equipe-desempenho"]===true:(String(e).indexOf("pauta-")===0?P["pauta-gestao"]===true:P[e]===true))',
+  ],
+  // menu Gestão de pauta
+  [
+    'if(P["equipe-desempenho"]){m.push("equipe");m.push("pauta")}',
+    'if(P["equipe-desempenho"])m.push("equipe");if(P["pauta-gestao"])m.push("pauta");',
+  ],
+  // lista de telas na gaveta de permissões (sem padrão por nível: ninguém recebe sozinho)
+  [
+    '["equipe-reativacao","Reativação de leads","Minha Equipe"]',
+    '["pauta-gestao","Gestão de pauta","Minha Equipe"],["equipe-reativacao","Reativação de leads","Minha Equipe"]',
+  ],
+];
+
+export function aplicarPermissaoPauta(html: string): string {
+  let s = html;
+  for (const [de, para] of TROCAS) {
+    if (s.split(de).length !== 2) throw new Error("ponto de troca da permissão da Gestão de pauta não encontrado exatamente uma vez");
+    s = s.replace(de, () => para);
+  }
+  return s;
+}

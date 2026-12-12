@@ -19,6 +19,7 @@ export const TELAS: Tela[] = [
   { id: "bi-fechamentos", rotulo: "Fechamentos", grupo: "BI Comercial", href: "/bi/fechamentos" },
   { id: "bi-metas", rotulo: "Metas", grupo: "BI Comercial", href: "/bi/metas" },
   { id: "equipe-desempenho", rotulo: "Desempenho por corretor", grupo: "Minha Equipe", href: "/equipe/desempenho" },
+  { id: "pauta-gestao", rotulo: "Gestão de pauta", grupo: "Minha Equipe", href: "/pauta" },
   { id: "equipe-reativacao", rotulo: "Reativação de leads", grupo: "Minha Equipe", href: "/equipe/reativacao" },
   { id: "operacao-roletas", rotulo: "Roletas", grupo: "Operação", href: "/operacao/roletas" },
   { id: "operacao-checkin", rotulo: "Check-in e check-out", grupo: "Operação", href: "/operacao/checkin" },

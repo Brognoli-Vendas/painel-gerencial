@@ -9,6 +9,7 @@ import { carregarUsuariosAdmin } from "@/lib/usuarios-admin";
 import { aplicarPermissoes, restringirDados } from "@/lib/permissoes-cliente";
 import { comAjusteCelular } from "@/lib/mobile-css";
 import { aplicarUx } from "@/lib/trocas-ux";
+import { aplicarMenuCelular } from "@/lib/mobile-nav";
 import { marcarAbertura } from "@/lib/acesso";
 import { aplicarRegistroTelas } from "@/lib/acesso-cliente";
 import { aplicarProntos } from "@/lib/prontos";
@@ -16,6 +17,8 @@ import { comVendasTemporarias } from "@/lib/vendas-temp";
 import { aplicarInicio } from "@/lib/inicio";
 import { aplicarDetalhesVendas } from "@/lib/detalhes-vendas";
 import { aplicarEquipeExtras } from "@/lib/equipe-extras";
+import { aplicarEquipePauta } from "@/lib/equipe-pauta";
+import { aplicarPermissaoPauta } from "@/lib/pauta-permissao";
 import { aplicarEquipeAtivas } from "@/lib/equipe-ativas";
 import { aplicarModeloColunas, modeloDe } from "@/lib/colunas-modelo";
 import { aplicarExportarCsv } from "@/lib/exportar-csv";
@@ -55,18 +58,18 @@ export async function GET(req: Request) {
     const dados = restringirDados(await comVendasTemporarias(await carregarDados(perfil), perfil), permissoes);
     if (permissoes["equipe-desempenho"] !== true) delete dados.cm; // comissões por venda: só para quem vê o Desempenho
     const emDados = await momentoDados();
-    const html = comFaixaDev(aplicarOrdenarTabelas(aplicarAtualizar(aplicarProntos(aplicarUx(comAjusteCelular(
+    const html = comFaixaDev(aplicarOrdenarTabelas(aplicarAtualizar(aplicarProntos(aplicarMenuCelular(aplicarUx(comAjusteCelular(
       aplicarRegistroTelas(
         comAba(
-          aplicarModeloColunas(aplicarExportarCsv(aplicarEquipeAtivas(aplicarEquipeExtras(aplicarDetalhesVendas(aplicarInicio(
+          aplicarModeloColunas(aplicarExportarCsv(aplicarEquipeAtivas(aplicarPermissaoPauta(aplicarEquipePauta(aplicarEquipeExtras(aplicarDetalhesVendas(aplicarInicio(
             aplicarPermissoes(
               aplicarPaginacaoUsuarios(aplicarAdmin(aplicarHist(aplicarExtras(aplicarSessao(await lerEsboco(), perfil, dados))), usuarios)),
               permissoes,
             ),
-          ))))), modeloDe(permissoes)),
+          ))))))), modeloDe(permissoes)),
         ),
       ),
-    ))), emDados)));
+    )))), emDados)));
     return new Response(html, {
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store" },
     });

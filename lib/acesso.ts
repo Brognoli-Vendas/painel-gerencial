@@ -53,5 +53,6 @@ export async function registrarFalhaLogin(email: string): Promise<void> {
 /** Nome da tela no log a partir do id usado pelo esboço; vazio se for desconhecida. */
 export function rotuloDaTela(id: string): string {
   if (id === "equipe-detalhe") return "Desempenho por corretor (detalhe)";
+  if (id.startsWith("pauta-")) return "Gestão de pauta";
   return TELAS.find((t) => t.id === id)?.rotulo ?? "";
 }

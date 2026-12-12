@@ -22,9 +22,29 @@ th.r .tsb{justify-content:flex-end}
 .tsa{font-size:10px;line-height:1;min-width:10px}
 `;
 
+
+/** Parte que as telas usam ao desenhar (window.__ts.sort/sig). Precisa existir ANTES do esboço, que desenha a tela inicial ao carregar
+ *  (abrir direto em #bi-fechamentos, por exemplo, quebrava com a tela em branco). */
+const NUCLEO = String.raw`
+(function(){
+var S=window.__ts=window.__ts||{st:{},df:{}};
+function vazio(v){return v==null||v===""||(typeof v==="number"&&isNaN(v))}
+function cmp(a,b){return typeof a==="number"&&typeof b==="number"?a-b:String(a).localeCompare(String(b),"pt-BR",{numeric:true,sensitivity:"base"})}
+S.cur=function(k){return S.st[k]||S.df[k]||null};
+S.sig=function(k){var c=S.cur(k);return c?c.c+"/"+c.d:"-"};
+S.sort=function(rows,k,gets,dc,dd){
+  if(dc!=null)S.df[k]={c:dc,d:dd};
+  var c=S.cur(k);if(!c||!gets[c.c])return rows;
+  var g=gets[c.c],d=c.d;
+  return rows.map(function(r,ix){return{r:r,v:g(r),ix:ix}}).sort(function(x,y){
+    var ea=vazio(x.v),eb=vazio(y.v);if(ea||eb)return ea&&eb?x.ix-y.ix:ea?1:-1;
+    return cmp(x.v,y.v)*d||x.ix-y.ix}).map(function(o){return o.r})};
+})();
+`;
+
 const JS = String.raw`
 (function(){
-var S=window.__ts={st:{},df:{}};
+var S=window.__ts||(window.__ts={st:{},df:{}});
 function vazio(v){return v==null||v===""||(typeof v==="number"&&isNaN(v))}
 function cmp(a,b){return typeof a==="number"&&typeof b==="number"?a-b:String(a).localeCompare(String(b),"pt-BR",{numeric:true,sensitivity:"base"})}
 S.cur=function(k){return S.st[k]||S.df[k]||null};
@@ -115,5 +135,8 @@ export function aplicarOrdenarTabelas(entrada: string): string {
     () =>
       'return(x[5]>=r[0]&&x[5]<=r[1]||((x[3]==="S"||x[3]==="F")&&x[6]>=r[0]&&x[6]<=r[1]))&&(seg==="todos"||(seg==="comprador"?x[4]==="0":x[4]==="1"))}).map(function(x){return{x:x,s:negSit(x)}})',
   );
+  const cab = "</head>";
+  if (html.split(cab).length !== 2) throw new Error("fim do cabeçalho não encontrado (ordenação de tabelas)");
+  html = html.replace(cab, () => "<script>" + NUCLEO + "</script>" + cab);
   return html.slice(0, -fim.length) + "<style>" + CSS + "</style><script>" + JS + "</script>" + fim;
 }
