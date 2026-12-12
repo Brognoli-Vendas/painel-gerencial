@@ -42,6 +42,8 @@ export function restringirDados(d: Dados, p: Permissoes): Dados {
     pauta: eq || pg ? d.pauta : [],
     pat: eq || pg ? d.pat : [],
     libs: eq || pg ? d.libs : [],
+    ptl: eq || pg ? d.ptl : null,
+    etp: eq || pg ? d.etp : null,
     avend: eq || pg ? d.avend : [],
     aguard: eq || pg ? d.aguard : [],
     prop: eq ? d.prop : null,
