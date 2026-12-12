@@ -2,8 +2,7 @@ import "server-only";
 
 /**
  * Permissão própria da Gestão de pauta (chave "pauta-gestao"). Antes, as telas do menu Gestão de pauta valiam para
- * quem tinha o Desempenho por corretor. Agora aparecem na lista de telas da tela de usuários, vêm ligadas por padrão
- * para Diretoria e Gerente, e o menu e as três telas dependem só dela. Aplicado depois de aplicarEquipePauta.
+ * quem tinha o Desempenho por corretor. Agora aparecem na lista de telas da tela de usuários, vêm DESLIGADAS para todos (só quem recebe a permissão na tela de usuários vê o menu), e o menu e as três telas dependem só dela. Aplicado depois de aplicarEquipePauta.
  * Se um ponto de troca não for achado exatamente uma vez, falha fechado.
  */
 const TROCAS: [string, string][] = [
@@ -17,16 +16,11 @@ const TROCAS: [string, string][] = [
     'if(P["equipe-desempenho"]){m.push("equipe");m.push("pauta")}',
     'if(P["equipe-desempenho"])m.push("equipe");if(P["pauta-gestao"])m.push("pauta");',
   ],
-  // lista de telas na gaveta de permissões e padrão por nível
+  // lista de telas na gaveta de permissões (sem padrão por nível: ninguém recebe sozinho)
   [
     '["equipe-reativacao","Reativação de leads","Minha Equipe"]',
     '["pauta-gestao","Gestão de pauta","Minha Equipe"],["equipe-reativacao","Reativação de leads","Minha Equipe"]',
   ],
-  [
-    'a==="Diretoria"&&(n(["bi-fechamentos","bi-metas","equipe-desempenho",',
-    'a==="Diretoria"&&(n(["bi-fechamentos","bi-metas","equipe-desempenho","pauta-gestao",',
-  ],
-  ['a==="Gerente"&&(n(["equipe-desempenho",', 'a==="Gerente"&&(n(["equipe-desempenho","pauta-gestao",'],
 ];
 
 export function aplicarPermissaoPauta(html: string): string {

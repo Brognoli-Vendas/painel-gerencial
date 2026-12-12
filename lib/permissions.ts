@@ -58,12 +58,12 @@ export function permissoesPadrao(u: Pick<Perfil, "nivel" | "vertical" | "admin">
 
   p["inicio"] = true;
   if (u.nivel === "diretoria") {
-    on("bi-fechamentos", "bi-metas", "equipe-desempenho", "pauta-gestao", "operacao-roletas", "operacao-checkin", "act-fila", "act-csv");
+    on("bi-fechamentos", "bi-metas", "equipe-desempenho", "operacao-roletas", "operacao-checkin", "act-fila", "act-csv");
     if (u.vertical !== "terceiros") p["equipe-reativacao"] = true;
     if (lanc) p["act-apv"] = true;
   }
   if (u.nivel === "gerente") {
-    on("equipe-desempenho", "pauta-gestao", "operacao-roletas", "operacao-checkin", "act-fila", "act-manual", "act-csv");
+    on("equipe-desempenho", "operacao-roletas", "operacao-checkin", "act-fila", "act-manual", "act-csv");
     if (lanc) on("equipe-reativacao", "act-reat");
   }
   if (u.nivel === "assistente") on("operacao-roletas", "operacao-checkin", "act-fila", "act-manual");
