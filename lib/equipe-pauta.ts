@@ -77,7 +77,7 @@ function pautaCtx(){
   cs.forEach(function(c){if(tsF.some(function(t){return t.id===c.team}))setF[c.i]=1});
   return{r:r,PD:PD,ts:ts,cs:cs,eq:eq,tot:tot,lib:lib,libEq:libEq,st0:st0,tsF:tsF,setF:setF,idsUF:idsUF,NM:NM,TNu:TNu}}
 function pautaSemDados(){return'<div class="page wrap"><p class="empty">Os dados de pauta não estão disponíveis agora.</p></div>'}
-function pautaCab(rota,titulo,sub){return'<div class="page wrap">'+G(titulo,sub,!1)+U(rota)}
+function pautaCab(rota,titulo,sub){var u=U(rota);if(u.indexOf('class="f')<0)u="";return'<div class="page wrap">'+G(titulo,sub,!1)+u}
 function telaPautaVisao(){
   var X=pautaCtx();if(!X)return pautaSemDados();
   var r=X.r,PD=X.PD,ts=X.ts,eq=X.eq,tot=X.tot,lib=X.lib,st0=X.st0,so=i.psort||(i.psort={c:"nome",d:1});
@@ -90,9 +90,8 @@ function telaPautaVisao(){
   if(!i.pex)i.pex={};
   var h=pautaCab("pauta-visao","Gestão de pauta","visão geral da pauta das equipes | "+_());
   h+=pKpis(tot,lib);
-  var top=eq.slice().sort(function(a,b){return b.m.n-a.m.n}).slice(0,6).filter(function(e){return e.m.n>0});
   pautaBind();
-h+='<div class="cgrid"><section class="vpanel"><div class="vh"><h2>Qualidade da pauta</h2><p class="note">Clique numa barra para ver os imóveis</p></div>'+pFun([["Cadastro completo",tot.cad||0,"","s:cad",st0==="cad"],["Atualizados nos últimos 30 dias",tot.e30||0,"","s:e30",st0==="e30"],["Sem atualização há mais de 60 dias",tot.p60||0,"m","s:old",st0==="old"],["Sem proprietário vinculado",tot.sp||0,"m","s:sp",st0==="sp"]])+'</section><section class="vpanel"><div class="vh"><h2>Imóveis em pauta por equipe</h2><p class="note">Clique numa equipe para ver os imóveis</p></div>'+(top.length?pFun(top.map(function(e){return[e.t.nome+" ("+e.t.vert+")",e.m.n,"","t:"+e.t.id,i.pteam===e.t.id]})):'<p class="empty">Nenhum imóvel em pauta no filtro atual.</p>')+'</section><section class="vpanel"><div class="vh"><h2>Liberados no período</h2><p class="note">'+W[i.per].nome+" | clique para filtrar</p></div>"+pFun([["Como responsável",tot.lr||0,"y","r:resp",i.lrole==="resp"],["Como co-agenciador",tot.lc||0,"m","r:co",i.lrole==="co"]])+'<p class="note" style="margin-top:8px">Valor de venda dos liberados como responsável: '+z(tot.lv||0)+".</p></section></div>"+pChips(!0,"");
+h+='<div class="cgrid" style="grid-template-columns:1fr"><section class="vpanel"><div class="vh"><h2>Qualidade da pauta</h2><p class="note">Clique numa barra para ver os imóveis</p></div>'+pFun([["Cadastro completo",tot.cad||0,"","s:cad",st0==="cad"],["Atualizados nos últimos 30 dias",tot.e30||0,"","s:e30",st0==="e30"],["Sem atualização há mais de 60 dias",tot.p60||0,"m","s:old",st0==="old"],["Sem proprietário vinculado",tot.sp||0,"m","s:sp",st0==="sp"]])+'</section></div>'+pChips(!0,"");
   function th(c,t,cl){var on=so.c===c;return"<th"+(cl?' class="'+cl+'"':"")+(on?' aria-sort="'+(so.d>0?"ascending":"descending")+'"':"")+'><button data-psort="'+c+'">'+t+(on?so.d>0?" ▲":" ▼":"")+"</button></th>"}
   var todas=eq.length&&eq.every(function(e){return i.pall||i.pex[e.t.id]});
   h+='<div class="sechead"><h2 class="sec">Por equipe</h2><div class="tacts"><button class="btn ghost" data-pall="1">'+(todas?"Recolher todas":"Detalhar todas por corretor")+"</button></div></div>";
@@ -137,10 +136,9 @@ function telaPautaLiberados(){
   var X=pautaCtx();if(!X)return pautaSemDados();
   pautaBind();
   var tot=X.tot,lib=X.lib,h=pautaCab("pauta-liberados","Imóveis liberados","imóveis que saíram da pauta no período | "+_());
-  var topL=X.ts.map(function(t){return[t.nome+" ("+t.vert+")",X.libEq[t.id.toUpperCase()]||0,"","t:"+t.id,i.pteam===t.id]}).filter(function(z){return z[1]>0}).sort(function(a,b){return b[1]-a[1]}).slice(0,6);
   h+='<div class="strip">'+'<div><div class="k">Imóveis liberados</div><div class="v num">'+k(lib.n)+'</div><div class="d"><span class="flat">'+W[i.per].nome+"</span></div></div>"
    +'<div><div class="k">Valor de venda (responsável)</div><div class="v num">'+z(tot.lv||0)+'</div><div class="d"><span class="flat">Soma dos liberados</span></div></div></div>';
-  h+='<div class="cgrid"><section class="vpanel"><div class="vh"><h2>Liberados por papel do corretor</h2><p class="note">Clique para filtrar a lista</p></div>'+pFun([["Como responsável",tot.lr||0,"y","r:resp",i.lrole==="resp"],["Como co-agenciador",tot.lc||0,"m","r:co",i.lrole==="co"]])+'</section><section class="vpanel"><div class="vh"><h2>Liberados por equipe</h2><p class="note">Clique numa equipe para filtrar a lista</p></div>'+(topL.length?pFun(topL):'<p class="empty">Nenhum imóvel liberado no período.</p>')+"</section></div>"+pChips(!0,"lib");
+  h+=pChips(!0,"lib");
   h+=pautaLiberadosEq(X.r,X.PD,X.setF,X.idsUF,X.NM,X.TNu);
   return h+"</div>"}
 /* Listas de imóveis em pauta: tela do corretor (um corretor) e tela da equipe (todas as equipes do filtro) */
@@ -155,9 +153,20 @@ function pautaLer(C,key,url,juntar){
   return C[key]}
 function pautaCarga(e){
   var C=window.__pau||(window.__pau={});window.__pcId=e.id;
+  var PT=pautaPtl();
+  if(PT){var kc="PC|"+e.i;if(C[kc])return C[kc];
+    var rw=PT.filter(function(r){return r[9].indexOf(e.i)>-1}).map(function(r){return r.slice(0,9)});
+    return C[kc]={st:"ok",rows:rw,mais:!1,lim:rw.length}}
   return pautaLer(C,e.nome+"|"+e.team,"/api/pauta?"+new URLSearchParams({n:e.nome,t:e.team}),function(rows){var seen={};return rows.filter(function(x){if(seen[x[0]])return!1;seen[x[0]]=1;return!0})})}
+function pautaPtl(){var D0=window.__DADOS||{};return Array.isArray(D0.ptl)?D0.ptl:null}
 function pautaCargaEq(ids){
   var C=window.__pau||(window.__pau={}),TN={};te().forEach(function(t){TN[t.id]=t.nome});
+  var PT=pautaPtl();
+  if(PT){var kp="PT|"+ids.join(",");if(C[kp])return C[kp];
+    var ok={},CI={};ids.forEach(function(t){ok[t]=1});A.forEach(function(c){if(!c.g&&ok[c.team])CI[c.i]=c});
+    var out2=[];PT.forEach(function(r){var cs=[],es=[];r[9].forEach(function(ix){var c=CI[ix];if(c){if(cs.indexOf(c.nome)<0)cs.push(c.nome);if(es.indexOf(c.team)<0)es.push(c.team)}});
+      if(!cs.length)return;var x=r.slice(0,9);x.cors=cs;x.eqs=es;x[9]=cs.join(", ");x[10]=es.map(function(q){return TN[q]||q}).join(", ");out2.push(x)});
+    return C[kp]={st:"ok",rows:out2,mais:!1,lim:out2.length}}
   return pautaLer(C,"EQ|"+ids.join(","),"/api/pauta?"+new URLSearchParams({ts:ids.join(",")}),function(rows){
     var M={},out=[];
     rows.forEach(function(x){var o=M[x[0]];if(!o){x.cors=[];x.eqs=[];M[x[0]]=x;out.push(x);o=x}
@@ -165,7 +174,9 @@ function pautaCargaEq(ids){
     out.forEach(function(x){x[9]=x.cors.join(", ");x[10]=x.eqs.map(function(q){return TN[q]||q}).join(", ")});
     return out})}
 function pautaBind(){if(window.__pcOn)return;window.__pcOn=1;
-  document.addEventListener("change",function(ev){var t=ev.target;if(!t||!t.id)return;if(t.id==="p-cor"){i.pcor=t.value;i.ppg=0;E()}else if(t.id==="p-q"){i.pqt=String(t.value||"").trim();i.ppg=0;E()}},!0);
+  document.addEventListener("change",function(ev){var t=ev.target;if(!t||!t.id)return;if(t.id==="p-cor"){i.pcor=t.value;i.ppg=0;E()}},!0);
+  document.addEventListener("input",function(ev){var t=ev.target;if(!t||t.id!=="p-q")return;var pos=t.selectionStart;clearTimeout(window.__pqT);
+    window.__pqT=setTimeout(function(){i.pqt=String(t.value||"");i.ppg=0;E();var n=document.getElementById("p-q");if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}},120)},!0);
   document.addEventListener("keydown",function(ev){if((ev.key==="Enter"||ev.key===" ")&&ev.target&&ev.target.getAttribute&&ev.target.getAttribute("data-pf")){ev.preventDefault();ev.target.click()}},!0);
   document.addEventListener("click",function(ev){
   var b=ev.target.closest&&ev.target.closest("[data-pst],[data-ppg],[data-lpg],[data-pretry],[data-pf],[data-pclr]");if(!b||b.disabled)return;
@@ -185,6 +196,7 @@ function pautaCorretor(e){
   mine.forEach(function(l){if(l[5]===e.i)lv+=l[4]});
   var h=pKpis(m,{n:mine.length,v:lv});
   h+='<div class="cgrid"><section class="vpanel"><div class="vh"><h2>Qualidade da pauta</h2><p class="note">Clique numa barra para filtrar a lista</p></div>'+pFun([["Cadastro completo",m.cad,"","s:cad",st0==="cad"],["Atualizados nos últimos 30 dias",m.e30,"","s:e30",st0==="e30"],["Sem atualização há mais de 60 dias",m.p60,"m","s:old",st0==="old"],["Sem proprietário vinculado",m.sp,"m","s:sp",st0==="sp"]])+'<p class="note" style="margin-top:8px">De '+k(m.n)+" imóveis em pauta.</p></section>"
+   +pautaEtapas(e)
    +'<section class="vpanel"><div class="vh"><h2>Liberados no período</h2><p class="note">'+W[i.per].nome+" | clique para filtrar</p></div>"+pFun([["Como responsável",m.lr,"y","r:resp",i.lrole==="resp"],["Como co-agenciador",m.lc,"m","r:co",i.lrole==="co"]])+'<p class="note" style="margin-top:8px">Valor de venda dos liberados como responsável: '+z(lv)+".</p></section></div>"+pChips();
   h+='<div id="pauta-lista" class="sechead"><h2 class="sec">Imóveis em pauta do corretor</h2></div>';
   var d=pautaCarga(e);
@@ -193,11 +205,16 @@ function pautaCorretor(e){
   else h+=pautaLista(d,!1);
   h+=pautaLiberados(e,mine);
   return h+"</div>"}
+var PET=[["UC_ATUQQS","Em cadastro"],["NEW","Imóveis em pauta"],["UC_D1I944","Disponível - Sem publicação"],["PREPARATION","Corretor: atualizar cadastro"],["CLIENT","Gestor: atualização cadastral"],["UC_26G54N","Imóveis em negociação"],["UC_X9U5J0","Imóveis suspensos"]];
+function pautaEtapas(e){
+  var D0=window.__DADOS||{};if(!Array.isArray(D0.etp))return"";
+  var M={};D0.etp.forEach(function(r){if(r[0]===e.i)String(r[1]).split(";").forEach(function(q){var p=q.split("|");M[p[0].replace("DT1046_20:","")]=+p[1]||0})});
+  return'<section class="vpanel"><div class="vh"><h2>Imóveis por etapa</h2><p class="note">Situação atual da pauta do corretor</p></div>'+pFun(PET.map(function(z){return[z[1],M[z[0]]||0,""]}))+"</section>"}
 function pautaSit(x){var o=[];if(x[7]==="1")o.push("sp");if(x[8]!=="1"&&x[7]!=="1")o.push("inc");if(+x[6]>60)o.push("old");return o}
 function pautaOk(y,st){return st==="todos"||(st==="atencao"?y.s.length>0:st==="cad"?y.x[8]==="1":st==="e30"?+y.x[6]<=30:y.s.indexOf(st)>-1)}
 function pautaLista(d,eq){
   var st=i.pst||"todos",tm=eq?i.pteam||"":"",
-  qt=eq?String(i.pqt||"").toLowerCase():"",pc=eq?i.pcor||"":"",
+  qt=eq?String(i.pqt||"").trim().toLowerCase():"",pc=eq?i.pcor||"":"",
   L=d.rows.filter(function(x){return(!tm||(x.eqs||[]).indexOf(tm)>-1)&&(!pc||(x.cors||[]).indexOf(pc)>-1)&&(!qt||(String(x[0])+" "+String(x[1]||"")+" "+String(x[2]||"")).toLowerCase().indexOf(qt)>-1)}).map(function(x){return{x:x,s:pautaSit(x)}}),n={todos:L.length,atencao:0,cad:0,e30:0,sp:0,inc:0,old:0};
   L.forEach(function(y){if(y.s.length)n.atencao++;if(y.x[8]==="1")n.cad++;if(+y.x[6]<=30)n.e30++;["sp","inc","old"].forEach(function(q){if(y.s.indexOf(q)>-1)n[q]++})});
   var V=L.filter(function(y){return pautaOk(y,st)}),key=eq?"ptq":"pt",
