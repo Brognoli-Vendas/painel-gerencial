@@ -71,7 +71,7 @@ function buscarEquipes(equipes: string[]): Promise<Resultado> {
       `ORDER BY ${DIAS_PAUTA} DESC LIMIT ${LIMITE_EQ}`,
   ).then(
     (r) => {
-      const dado = { rows: r.linhas, mais: r.linhas.length >= LIMITE_EQ, lim: LIMITE_EQ };
+      const dado = { rows: r.linhas, mais: r.truncado || r.linhas.length >= LIMITE_EQ, lim: r.truncado ? r.linhas.length : LIMITE_EQ };
       GUARDADO.set(chave, { em: Date.now(), dado });
       return dado;
     },
@@ -97,7 +97,7 @@ function buscar(chave: string, nome: string, equipe: string): Promise<Resultado>
       `ORDER BY ${DIAS_PAUTA} DESC LIMIT ${LIMITE}`,
   ).then(
     (r) => {
-      const dado = { rows: r.linhas, mais: r.linhas.length >= LIMITE, lim: LIMITE };
+      const dado = { rows: r.linhas, mais: r.truncado || r.linhas.length >= LIMITE, lim: r.truncado ? r.linhas.length : LIMITE };
       GUARDADO.set(chave, { em: Date.now(), dado });
       return dado;
     },
