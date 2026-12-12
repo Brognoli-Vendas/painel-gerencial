@@ -17,12 +17,14 @@ import { ACOES, TELAS, type Permissoes } from "@/lib/permissions";
 
 const temBI = (p: Permissoes) => !!(p["bi-fechamentos"] || p["bi-metas"]);
 const temEquipe = (p: Permissoes) => !!p["equipe-desempenho"];
+const temPauta = (p: Permissoes) => !!p["pauta-gestao"];
 const temOperacao = (p: Permissoes) => !!(p["operacao-roletas"] || p["operacao-checkin"]);
 
 /** Corta os dados embutidos na página conforme as telas liberadas. */
 export function restringirDados(d: Dados, p: Permissoes): Dados {
   const bi = temBI(p);
   const eq = temEquipe(p);
+  const pg = temPauta(p);
   const op = temOperacao(p);
   const numeros = bi || eq; // Início também mostra vendas/faturamento a quem vê BI ou Desempenho
   return {
@@ -30,18 +32,18 @@ export function restringirDados(d: Dados, p: Permissoes): Dados {
     // Equipes em ordem alfabética em todos os filtros.
     teams: [...d.teams].sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR", { numeric: true })),
     // Nomes de equipes e corretores só para quem usa alguma tela que precise deles.
-    cors: bi || eq || op ? d.cors : [],
+    cors: bi || eq || pg || op ? d.cors : [],
     vendas: numeros ? d.vendas : [],
     metas: numeros ? d.metas : [],
     neg: eq ? d.neg : [],
     fch: eq ? d.fch : [],
     est: eq ? d.est : [],
     crit: eq ? d.crit : [],
-    pauta: eq ? d.pauta : [],
-    pat: eq ? d.pat : [],
-    libs: eq ? d.libs : [],
-    avend: eq ? d.avend : [],
-    aguard: eq ? d.aguard : [],
+    pauta: eq || pg ? d.pauta : [],
+    pat: eq || pg ? d.pat : [],
+    libs: eq || pg ? d.libs : [],
+    avend: eq || pg ? d.avend : [],
+    aguard: eq || pg ? d.aguard : [],
     prop: eq ? d.prop : null,
     pri: eq ? d.pri : null,
     at: eq ? d.at : null,
