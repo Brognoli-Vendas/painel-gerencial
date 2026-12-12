@@ -13,7 +13,7 @@ import { aplicarMenuCelular } from "@/lib/mobile-nav";
 import { marcarAbertura } from "@/lib/acesso";
 import { aplicarRegistroTelas } from "@/lib/acesso-cliente";
 import { aplicarProntos } from "@/lib/prontos";
-import { comVendasTemporarias } from "@/lib/vendas-temp";
+import { comVendasTemporarias, iniciarTemporarias } from "@/lib/vendas-temp";
 import { aplicarInicio } from "@/lib/inicio";
 import { aplicarDetalhesVendas } from "@/lib/detalhes-vendas";
 import { aplicarEquipeExtras } from "@/lib/equipe-extras";
@@ -54,8 +54,11 @@ export async function GET(req: Request) {
   await marcarAbertura(perfil.id); // registra o acesso de quem já estava com a sessão aberta
   try {
     if (new URL(req.url).searchParams.has("atz")) await sincronizarDados(); // veio do botão: usa a cópia mais nova do banco
-    const usuarios = perfil.admin ? await carregarUsuariosAdmin() : [];
-    const dados = restringirDados(await comVendasTemporarias(await carregarDados(perfil), perfil), permissoes);
+    // As idas ao banco independentes andam juntas (cada uma custa uma viagem de rede): usuários do admin, vendas temporárias e dados.
+    const usuariosP = perfil.admin ? carregarUsuariosAdmin() : Promise.resolve([]);
+    const temporariasP = iniciarTemporarias(perfil);
+    const [usuarios, dadosBase] = await Promise.all([usuariosP, carregarDados(perfil)]);
+    const dados = restringirDados(await comVendasTemporarias(dadosBase, perfil, temporariasP), permissoes);
     if (permissoes["equipe-desempenho"] !== true) delete dados.cm; // comissões por venda: só para quem vê o Desempenho
     const emDados = await momentoDados();
     const html = comFaixaDev(aplicarOrdenarTabelas(aplicarAtualizar(aplicarProntos(aplicarMenuCelular(aplicarUx(comAjusteCelular(
