@@ -21,6 +21,11 @@ const TROCAS: [string, string][] = [
     '">"+pe[o].l+"</button>"}).join("")',
     '">"+pe[o].l+(o==="pauta"&&new Date().toLocaleDateString("en-CA",{timeZone:"America/Sao_Paulo"})<="2026-12-18"?\'<span class="novo">novo</span>\':"")+"</button>"}).join("")',
   ],
+  // texto da tela Imóveis liberados: são imóveis que entraram na pauta no período
+  [
+    'imóveis que saíram da pauta no período | ',
+    'imóveis que entraram na pauta no período | ',
+  ],
   // lista de telas na gaveta de permissões (sem padrão por nível: ninguém recebe sozinho)
   [
     '["equipe-reativacao","Reativação de leads","Minha Equipe"]',
