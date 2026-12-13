@@ -7,8 +7,8 @@ import "server-only";
  */
 
 const TELA = String.raw`
-function reMacro(n){n=String(n).toLowerCase();return /borda/.test(n)?null:/campeche/.test(n)?"Sul da Ilha":/ingleses|norte/.test(n)?"Norte da Ilha":/centro|trindade/.test(n)?"Região Central da Ilha":/estreito/.test(n)?"Continental de Florianópolis":/kobrasol/.test(n)?"Continental fora de Florianópolis":null}
-function reEmpData(){return{"Norte da Ilha":[["Brezza Jurerê",2914],["Aman",1898],["Makai",1240]],"Sul da Ilha":[["Natura",1620],["Jacarandá",980],["Vista Campeche",1100]],"Continental de Florianópolis":[["La Mar Bom Abrigo",1410]],"Continental fora de Florianópolis":[["Exemplo São José",1320]],"Região Central da Ilha":[["RTV2",760]]}}
+function reMacro(n){n=String(n).toLowerCase();return /borda/.test(n)?null:/campeche/.test(n)?"Região Leste e Sul da Ilha":/ingleses/.test(n)?"Região Norte da Ilha":/trindade/.test(n)?"Região Universitária":/centro/.test(n)?"Região Central da Ilha":/estreito/.test(n)?"Região Continental de Florianópolis":/kobrasol/.test(n)?"Região Continental":null}
+function reEmpData(){return{"Região Norte da Ilha":[["Brezza Jurerê",2914],["Aman",1898],["Makai",1240]],"Região Leste e Sul da Ilha":[["Natura",1620],["Jacarandá",980],["Vista Campeche",1100]],"Região Continental de Florianópolis":[["La Mar Bom Abrigo",1410]],"Região Continental":[["Exemplo São José",1320]],"Região Central da Ilha":[["RTV2",760]],"Região Universitária":[["Exemplo Trindade",640]]}}
 function reEq(){var l=ae().filter(function(t){return t.vert==="Lançamentos"});l=l.length?l:Q.filter(function(t){return t.vert==="Lançamentos"&&S().teams.indexOf(t.id)>-1});return l.filter(function(t){return reMacro(t.nome)!==null})}
 function reMacros(){var m=[];reEq().forEach(function(t){var x=reMacro(t.nome);m.indexOf(x)<0&&m.push(x)});return m}
 function reEmps(){var r=[];reMacros().forEach(function(m){(reEmpData()[m]||[]).forEach(function(x){r.push(x)})});return r}
@@ -19,11 +19,11 @@ function reCurto(d){return d.split("-").reverse().slice(0,2).join("/")}
 function reCor(){return 6}
 function reCap(a){return a.dest==="Gerente"?100:50*reCor()}
 function reEstado(){return{cancel:null,erro:!1,dd:!1,exp:{},f:{tipo:"",macro:"",emps:[],de:"",ate:"",ini:reIso(1),dest:"Gerente"},reqs:[
-{cod:"RE-014",dt:"2026-12-10",eq:"Campeche 1",tipo:"Macrorregião: Sul da Ilha",p:"11/12 a 23/12",env:120,base:1180,st:"Em andamento"},
+{cod:"RE-014",dt:"2026-12-10",eq:"Campeche 1",tipo:"Macrorregião: Região Leste e Sul da Ilha",p:"11/12 a 23/12",env:120,base:1180,st:"Em andamento"},
 {cod:"RE-013",dt:"2026-10-02",eq:"Ingleses",tipo:"Brezza Jurerê, Aman",p:"05/10 a 16/10",env:250,base:2410,st:"Concluída"},
 {cod:"RE-012",dt:"2026-09-11",eq:"Campeche 2",tipo:"Natura",p:"14/09 a 02/10",env:40,base:1100,st:"Cancelada",mot:"Campanha de lançamento da próxima fase começou e os contatos precisam ficar livres para a equipe comercial trabalhar diretamente, sem disparos de reativação, até o fim do mês. Combinado com a diretoria em reunião de segunda-feira.",por:"Gerente de exemplo",em:"22/09 15:40"},
 {cod:"RE-010",dt:"2026-08-28",eq:"Ingleses",tipo:"Makai",p:"29/08 a 12/09",env:30,base:900,st:"Cancelada",mot:"Lista errada.",por:"Gerente de exemplo",em:"29/08 09:10"},
-{cod:"RE-011",dt:"2026-08-14",eq:"Ingleses",tipo:"Macrorregião: Norte da Ilha",p:"17/08 a 28/08",env:200,base:3050,st:"Concluída"}]}}
+{cod:"RE-011",dt:"2026-08-14",eq:"Ingleses",tipo:"Macrorregião: Região Norte da Ilha",p:"17/08 a 28/08",env:200,base:3050,st:"Concluída"}]}}
 if(!window.__reDd){window.__reDd=1;document.addEventListener("click",function(ev){var q=i.re;if(q&&q.dd&&!ev.target.closest(".re-dd")){q.dd=!1;E()}})}
 window.__reClick=function(x){var e=i.re||(i.re=reEstado()),a=e.f;
 if(x.indexOf("tipo:")===0){a.tipo=x.slice(5);e.dd=!1}
