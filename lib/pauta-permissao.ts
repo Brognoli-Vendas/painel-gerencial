@@ -1,4 +1,5 @@
 import "server-only";
+import { aplicarReativacao } from "@/lib/reativacao-tela";
 
 /**
  * Permissão própria da Gestão de pauta (chave "pauta-gestao"). Antes, as telas do menu Gestão de pauta valiam para
@@ -44,6 +45,7 @@ export function aplicarPermissaoPauta(html: string): string {
     const fora = '["equipe-reativacao"].forEach(function(e){D[e].out=!0})';
     if (s.split(fora).length !== 2) throw new Error("ponto de troca da Reativação não encontrado exatamente uma vez");
     s = s.replace(fora, () => "[].forEach(function(e){D[e].out=!0})");
+    s = aplicarReativacao(s);
   }
   return s;
 }
