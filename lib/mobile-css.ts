@@ -9,6 +9,11 @@ export const CSS_CELULAR = `
 .tw thead tr+tr th:first-child{position:static;left:auto;background:transparent;text-align:right}
 .tw thead th:first-child{z-index:2}
 html,body{max-width:100%;overflow-x:clip}
+/* Celular: o navegador não pode aumentar o texto sozinho em tabelas largas (isso deixava alguns dados maiores que outros na mesma lista). */
+html{-webkit-text-size-adjust:100%;-moz-text-size-adjust:100%;text-size-adjust:100%}
+/* Etiqueta "novo" do menu */
+.novo{display:inline-block;background:var(--y);color:#262626;font-size:10px;font-weight:600;line-height:1;padding:3px 7px;border-radius:999px;margin-left:6px;vertical-align:middle;letter-spacing:.01em}
+@media(min-width:901px){.menu .novo{align-self:flex-start;margin-top:13px;margin-left:5px}}
 /* Menu superior (telas largas): o menu nunca rola; se faltar espaço, o bloco do usuário quebra de linha. */
 @media(min-width:901px){
 .top .wrap{height:auto;min-height:64px;flex-wrap:wrap;gap:0 20px;padding-block:0}
