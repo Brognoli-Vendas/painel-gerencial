@@ -45,7 +45,12 @@ export function juntarTemporarias(dados: Dados, temps: Temp[]): Dados {
   return { ...dados, cors, vendas };
 }
 
-export async function comVendasTemporarias(dados: Dados, perfil: Perfil): Promise<Dados> {
+/** Começa a ler as vendas temporárias já (em paralelo com os dados da Nekt), só para quem as usa. */
+export function iniciarTemporarias(perfil: Perfil): Promise<Temp[]> | null {
+  return perfil.nivel === "diretoria" || perfil.nivel === "gerente" ? ler().catch(() => []) : null;
+}
+
+export async function comVendasTemporarias(dados: Dados, perfil: Perfil, antecipadas?: Promise<Temp[]> | null): Promise<Dados> {
   if (dados.erro || (perfil.nivel !== "diretoria" && perfil.nivel !== "gerente")) return dados;
-  return comCardComprador(juntarTemporarias(dados, await ler()));
+  return comCardComprador(juntarTemporarias(dados, await (antecipadas ?? ler())));
 }
