@@ -16,6 +16,11 @@ const TROCAS: [string, string][] = [
     'if(P["equipe-desempenho"]){m.push("equipe");m.push("pauta")}',
     'if(P["equipe-desempenho"])m.push("equipe");if(P["pauta-gestao"])m.push("pauta");',
   ],
+  // etiqueta "novo" no menu Gestão de pauta, até 18/12/2026 (data de Brasília; a conta é feita no navegador)
+  [
+    '">"+pe[o].l+"</button>"}).join("")',
+    '">"+pe[o].l+(o==="pauta"&&new Date().toLocaleDateString("en-CA",{timeZone:"America/Sao_Paulo"})<="2026-12-18"?\'<span class="novo">novo</span>\':"")+"</button>"}).join("")',
+  ],
   // lista de telas na gaveta de permissões (sem padrão por nível: ninguém recebe sozinho)
   [
     '["equipe-reativacao","Reativação de leads","Minha Equipe"]',
