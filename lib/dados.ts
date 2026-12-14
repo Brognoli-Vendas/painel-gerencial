@@ -649,10 +649,22 @@ export async function carregarDados(perfil: Perfil): Promise<Dados> {
 
   const vendas: Dados["vendas"] = [];
   if (mostraNumeros) {
+    // Gerente vê todas as vendas dos corretores que estão hoje na equipe dele, mesmo que a venda tenha sido registrada em outra
+    // equipe (corretor que mudou de agência) ou em imóvel de SPE/terreno (fora do BI). Nesses casos a venda entra na equipe atual
+    // do corretor e, sem natureza de Terceiros/Lançamentos, na vertical dessa equipe.
+    const doGerente = new Map<string, string>();
+    if (ehGer) {
+      for (const l of b.dim) {
+        if (chefes.has(l[0]) || (l[4] !== undefined && l[4] !== "true")) continue;
+        const eq = (l[1] ?? "").toUpperCase();
+        if (equipesUsuario.has(eq) && idsVisiveis.has(l[1])) doGerente.set(l[0], l[1]);
+      }
+    }
     for (const l of b.vendas) {
-      const vn = verticalDaNatureza(l[11] ?? "");
+      const meu = ehGer ? doGerente.get(l[1] ?? "") : undefined;
+      const vn = verticalDaNatureza(l[11] ?? "") ?? (meu ? (vertDe.get(meu) ?? null) : null);
       if (!vn || (ehDir && !vertOk(vn))) continue;
-      const ix = garantir(l[1] || "Sem corretor", l[8], vn);
+      const ix = garantir(l[1] || "Sem corretor", idsVisiveis.has(l[8]) ? l[8] : (meu ?? l[8]), vn);
       if (ix < 0) continue;
       if (!doCadastro.has(ix) && !cors[ix].g) cors[ix].ina = 1;
       vendas.push([l[0], ix, l[2], l[3], l[4], l[5], num(l[6]), num(l[7]), l[12] ?? "", l[13] ?? "", l[14] ?? "", l[15] ?? "", l[16] ?? "", l[17] ?? ""]);
