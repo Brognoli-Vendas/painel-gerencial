@@ -19,6 +19,9 @@ const MACRO_ID: Record<string, number> = {
   "Região Universitária": 685,
 };
 
+/** Regiões liberadas para solicitar reativação (14/12/2026): Campeche, Ingleses e Centro. As demais ficam bloqueadas até nova liberação. */
+const LIBERADAS = new Set<string>(["Região Leste e Sul da Ilha", "Região Norte da Ilha", "Região Central da Ilha"]);
+
 /** Nome da equipe -> macrorregião. Borda e nomes sem correspondência ficam de fora. */
 function macroDaEquipe(nome: string): string | null {
   const n = nome.toLowerCase();
@@ -53,7 +56,7 @@ function fimPrevisto(ini: string, dias: number, feriados: string[]): string {
 
 const sqlLit = (s: string) => "'" + s.replace(/'/g, "''") + "'";
 
-/** Escopo da pessoa: macrorregiões das equipes de Lançamentos que ela enxerga (Borda e nomes sem mapeamento ficam de fora). */
+/** Escopo da pessoa: macrorregiões liberadas das equipes de Lançamentos que ela enxerga (Borda, nomes sem mapeamento e regiões não liberadas ficam de fora). */
 async function escopo() {
   const { perfil, permissoes } = await exigirSessao();
   if (permissoes["equipe-reativacao"] !== true) return null;
@@ -63,7 +66,7 @@ async function escopo() {
   const nomes: Record<string, string[]> = {};
   for (const t of equipes) {
     const m = macroDaEquipe(t.nome);
-    if (!m) continue;
+    if (!m || !LIBERADAS.has(m)) continue;
     macros.add(m);
     (nomes[m] ||= []).push(t.nome);
   }
@@ -122,7 +125,7 @@ export async function GET() {
     config(),
   ]);
   if (!emps) return json({ erro: "base indisponível" }, 502);
-  const macros = e.todas ? Object.keys(MACRO_ID) : e.macros;
+  const macros = e.todas ? [...LIBERADAS] : e.macros;
   return json({
     macros,
     nomes: e.nomes,
@@ -154,7 +157,7 @@ export async function POST(req: Request) {
 
   if (c.acao !== "estimar" && c.acao !== "solicitar") return json({ erro: "ação inválida" }, 400);
   const macro = c.macro ?? "";
-  const permitidas = e.todas ? Object.keys(MACRO_ID) : e.macros;
+  const permitidas = e.todas ? [...LIBERADAS] : e.macros;
   if (!permitidas.includes(macro) || !(macro in MACRO_ID)) return json({ erro: "macrorregião fora do seu escopo" }, 403);
   const de = c.de ?? "", ate = c.ate ?? "", ini = c.ini ?? "";
   const hoje = hojeSP();
