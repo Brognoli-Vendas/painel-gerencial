@@ -1,5 +1,4 @@
 import { after } from "next/server";
-import { createHash } from "node:crypto";
 import { exigirSessao } from "@/lib/sessao";
 import { carregarDados } from "@/lib/dados";
 import { nektSql } from "@/lib/nekt";
@@ -48,7 +47,7 @@ function fimPrevisto(ini: string, dias: number, feriados: string[]): string {
 
 const sqlLit = (s: string) => "'" + s.replace(/'/g, "''") + "'";
 
-/** Escopo da pessoa: agências das equipes de Lançamentos que ela enxerga. A macrorregião é a da agência. */
+/** Escopo da pessoa: agências das equipes de Lançamentos que ela enxerga. A macrorregião é só um filtro dentro dos empreendimentos dessas agências. */
 async function escopo() {
   const { perfil, permissoes } = await exigirSessao();
   if (permissoes["equipe-reativacao"] !== true) return null;
@@ -80,97 +79,67 @@ const sqlSpa = (ag: string) =>
 
 const sqlDealEmp = `(SELECT it.id AS id, it.value AS value FROM "nekt_trusted"."bitrix_deal_fields" f CROSS JOIN UNNEST(f.items) AS t(it) WHERE upper(f.id)='UF_CRM_657C9B80DE75E' AND it.value<>'${SEM_PRODUTO}')`;
 
-/** Contatos inativos com negócio perdido (Vendas/Lançamentos) em empreendimentos da agência, no período de perda. */
-function sqlBase(ag: string, de: string, ate: string, emps: string[] | null) {
-  const filtroEmp = emps ? `AND i.value IN (${emps.map(sqlLit).join(",")})` : "";
-  return (
-    `SELECT CAST(d.contact_id AS VARCHAR) contato, CAST(d.id AS VARCHAR) deal, i.value emp, date(d.closedate) dt ` +
-    `FROM "nekt_trusted"."bitrix_deals" d ` +
-    `JOIN "nekt_trusted"."bitrix_contacts" c ON CAST(c.id AS VARCHAR)=CAST(d.contact_id AS VARCHAR) ` +
-    `JOIN ${sqlDealEmp} i ON i.id=CAST(d.uf_crm_657c9b80de75e AS VARCHAR) ` +
-    `JOIN (${sqlSpa(ag)}) s ON s.k=${CHAVE(ALIAS)} ` +
-    `WHERE d.stage_semantic_id='F' AND d.category_id='7' AND c.uf_crm_1723063891=6006 AND d.contact_id IS NOT NULL ` +
-    `AND date(d.closedate) BETWEEN date '${de}' AND date '${ate}' ${filtroEmp}`
-  );
-}
-
-/** Um contato por linha (o negócio perdido mais recente dele na busca). */
-const UM_POR_CONTATO = (base: string) =>
-  `SELECT contato, deal, emp FROM (SELECT b.*, row_number() OVER (PARTITION BY contato ORDER BY dt DESC, deal DESC) rn FROM (${base}) b) WHERE rn=1`;
-
-/** Cache no banco (vale para todas as instâncias do servidor): a Nekt leva alguns segundos por consulta. */
-async function cacheLer<T>(chave: string): Promise<{ valor: T; idade: number } | null> {
-  const r = await rpcSegredo<{ valor: T; idade: number } | null>("re_cache_ler", { p_chave: chave }, 5_000);
-  return r && r.valor != null ? r : null;
-}
-const cacheGravar = (chave: string, valor: unknown) => rpcSegredo<boolean>("re_cache_gravar", { p_chave: chave, p_valor: valor }, 8_000);
-
-/** Quantidade real de contatos por empreendimento (a Nekt só devolve 1000 linhas por consulta, por isso a contagem é feita na consulta). */
-async function contagem(ag: string, de: string, ate: string, emps: string[] | null): Promise<[string, number][]> {
-  const chave = "c3:" + createHash("sha1").update([ag, de, ate, (emps ?? []).slice().sort().join("|")].join("#")).digest("hex");
-  const c = await cacheLer<[string, number][]>(chave);
-  if (c && c.idade < 20 * 60) return c.valor;
-  const r = await nektSql(`SELECT emp, count(*) c FROM (${UM_POR_CONTATO(sqlBase(ag, de, ate, emps))}) GROUP BY emp ORDER BY c DESC`);
-  const out = r.linhas.map((l) => [l[0], Number(l[1])] as [string, number]);
-  await cacheGravar(chave, out);
-  return out;
-}
-
-type Fila = { contato_id: string; deal_id: string; empreendimento: string }[];
-
-/** Os primeiros `limite` contatos e o total da base, numa só consulta por página de 1000 (limite da Nekt); páginas extras em paralelo. */
-async function contatos(ag: string, de: string, ate: string, emps: string[] | null, limiteDe: () => Promise<number>): Promise<{ fila: Fila; total: number; limite: number }> {
-  const base = `SELECT contato, deal, emp, count(*) OVER () total FROM (${UM_POR_CONTATO(sqlBase(ag, de, ate, emps))}) ORDER BY emp, contato`;
-  const [r, limite] = await Promise.all([nektSql(`${base} LIMIT 1000`), limiteDe()]);
-  const total = r.linhas.length ? Number(r.linhas[0][3]) : 0;
-  const alvo = Math.min(total, limite);
-  const linhas = r.linhas.slice(0, alvo);
-  const extras: number[] = [];
-  for (let o = 1000; o < alvo; o += 1000) extras.push(o);
-  const mais = await Promise.all(extras.map((o) => nektSql(`${base} OFFSET ${o} LIMIT ${Math.min(1000, alvo - o)}`)));
-  for (const m of mais) linhas.push(...m.linhas);
-  return { fila: linhas.map((l) => ({ contato_id: l[0], deal_id: l[1], empreendimento: l[2] })), total, limite };
-}
-
-type Emps = Record<string, [string, number][]>;
-/** Por agência: empreendimentos do cadastro que têm negócios perdidos com contato inativo, com a quantidade de contatos. */
 type Mapa = Record<string, [string, number][]>;
-async function calcularMapa(): Promise<Mapa> {
+type Emps = Record<string, [string, number][]>;
+
+/**
+ * Base local de perdidos: todos os negócios perdidos (Vendas/Lançamentos) de contatos inativos nos empreendimentos das 3 agências,
+ * copiados da Nekt para o banco. Busca, contagem e envio passam a ser consultas no banco (milissegundos), sem esperar a Nekt.
+ * A cópia renova sozinha em segundo plano quando passa de 3 horas.
+ */
+async function lerNekt(): Promise<unknown[][]> {
   const r = await nektSql(
-    `SELECT s.ag, i.value e, count(DISTINCT d.contact_id) c FROM "nekt_trusted"."bitrix_deals" d ` +
-      `JOIN "nekt_trusted"."bitrix_contacts" ct ON CAST(ct.id AS VARCHAR)=CAST(d.contact_id AS VARCHAR) ` +
+    `SELECT s.ag, i.value emp, count(*) n, array_join(array_agg(concat(CAST(d.contact_id AS VARCHAR),':',CAST(d.id AS VARCHAR),':',coalesce(CAST(date(d.closedate) AS VARCHAR),''))),',') x ` +
+      `FROM "nekt_trusted"."bitrix_deals" d ` +
+      `JOIN "nekt_trusted"."bitrix_contacts" c ON CAST(c.id AS VARCHAR)=CAST(d.contact_id AS VARCHAR) ` +
       `JOIN ${sqlDealEmp} i ON i.id=CAST(d.uf_crm_657c9b80de75e AS VARCHAR) ` +
       `JOIN (${Object.values(AGENCIA).map((x) => sqlSpa(x.ag)).join(" UNION ")}) s ON s.k=${CHAVE(ALIAS)} ` +
-      `WHERE d.stage_semantic_id='F' AND d.category_id='7' AND ct.uf_crm_1723063891=6006 AND d.contact_id IS NOT NULL ` +
-      `GROUP BY 1,2 ORDER BY 1,3 DESC`,
+      `WHERE d.stage_semantic_id='F' AND d.category_id='7' AND c.uf_crm_1723063891=6006 AND d.contact_id IS NOT NULL GROUP BY 1,2`,
   );
-  const dado: Mapa = {};
-  for (const l of r.linhas) (dado[l[0]] ||= []).push([l[1], Number(l[2])]);
-  return dado;
+  const linhas: unknown[][] = [];
+  for (const l of r.linhas) {
+    const itens = l[3] ? l[3].split(",") : [];
+    if (itens.length !== Number(l[2])) throw new Error("base incompleta");
+    for (const it of itens) {
+      const [c, d, dt] = it.split(":");
+      linhas.push([l[0], c, d, l[1], dt || ""]);
+    }
+  }
+  if (!linhas.length) throw new Error("base vazia");
+  return linhas;
+}
+
+let renovando: Promise<void> | null = null;
+function renovarBase(): Promise<void> {
+  if (!renovando) {
+    renovando = (async () => {
+      const n = await rpcSegredo<number>("re_base_gravar", { p_linhas: await lerNekt() }, 45_000);
+      if (!n) throw new Error("não gravou");
+    })().finally(() => { renovando = null; });
+  }
+  return renovando;
+}
+
+/** Empreendimentos por agência (contatos distintos de cada um), lidos da base local. */
+let memo: { em: number; dado: Mapa } | null = null;
+async function empreendimentos(): Promise<Mapa> {
+  if (memo && Date.now() - memo.em < 60_000) return memo.dado;
+  const ler = () => rpcSegredo<{ mapa: Mapa; idade: number | null }>("re_base_mapa", {}, 10_000);
+  let r = await ler();
+  if (!r || r.idade == null || !Object.keys(r.mapa).length) {
+    await renovarBase();
+    r = await ler();
+    if (!r) throw new Error("base indisponível");
+  } else if (r.idade > 3 * 3600) {
+    after(() => renovarBase().then(() => undefined, () => undefined));
+  }
+  memo = { em: Date.now(), dado: r.mapa };
+  return r.mapa;
 }
 
 /** Macrorregião da pessoa = a da agência; cada agência traz seus empreendimentos. */
 function visao(mapa: Mapa, ags: string[]): Emps {
   return Object.fromEntries(ags.filter((ag) => MACRO_AG[ag]).map((ag) => [MACRO_AG[ag], mapa[ag] ?? []]));
-}
-
-/** Lista de empreendimentos: sai do cache do banco na hora; se estiver velha (6 h), renova em segundo plano sem a pessoa esperar. */
-let memo: { em: number; dado: Mapa } | null = null;
-async function empreendimentos(): Promise<Mapa> {
-  if (memo && Date.now() - memo.em < 10 * 60_000) return memo.dado;
-  const renovar = async () => {
-    const d = await calcularMapa();
-    memo = { em: Date.now(), dado: d };
-    await cacheGravar("mapa3", d);
-    return d;
-  };
-  const c = await cacheLer<Mapa>("mapa3");
-  if (c) {
-    memo = { em: Date.now(), dado: c.valor };
-    if (c.idade > 6 * 3600) after(() => renovar().then(() => undefined, () => undefined));
-    return c.valor;
-  }
-  return renovar();
 }
 
 type Sol = { codigo: string; criada_em: string; equipe: string | null; macro: string; tipo_busca: string; empreendimentos: string[]; inicio_envio: string; fim_previsto: string | null; destino: string; qtd_base: number; qtd_enviada: number; status: string; cancelada_por: string | null; cancelada_em: string | null; motivo_cancelamento: string | null };
@@ -251,8 +220,9 @@ export async function POST(req: Request) {
   };
 
   if (c.acao === "estimar") {
-    let porEmp: [string, number][], cfg: Cfg;
-    try { [porEmp, cfg] = await Promise.all([contagem(ag, de, ate, lista), config()]); } catch { return json({ erro: "Nekt indisponível" }, 502); }
+    const [pe, cfg] = await Promise.all([rpcSegredo<[string, number][]>("re_base_estimar", { p_ag: ag, p_de: de, p_ate: ate, p_emps: lista }), config()]);
+    if (!pe) return json({ erro: "base indisponível" }, 502);
+    const porEmp = pe.map((x) => [x[0], Number(x[1])] as [string, number]);
     const k = calc(cfg);
     const total = porEmp.reduce((x, y) => x + y[1], 0);
     return json({ total, porEmp, ...prazo(total, k), cota: k.cota, limite: k.limite });
@@ -263,9 +233,9 @@ export async function POST(req: Request) {
   const cfg = await config();
   if (cfg.pausado === "sim") return json({ erro: "Reativação pausada pela administração" }, 423);
   const k = calc(cfg);
-  let res;
-  try { res = await contatos(ag, de, ate, lista, async () => k.limite); } catch { return json({ erro: "Nekt indisponível" }, 502); }
-  const { fila, total } = res;
+  const res = await rpcSegredo<{ total: number; fila: { contato_id: string; deal_id: string; empreendimento: string }[] }>("re_base_fila", { p_ag: ag, p_de: de, p_ate: ate, p_emps: lista, p_limite: k.limite });
+  if (!res) return json({ erro: "base indisponível" }, 502);
+  const fila = res.fila, total = Number(res.total);
   if (!fila.length) return json({ erro: "a busca não encontrou contatos" }, 422);
   const { fim } = prazo(total, k);
   const equipe = (e.nomesAg[ag] ?? [])[0] ?? null;
