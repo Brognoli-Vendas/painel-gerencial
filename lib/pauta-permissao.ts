@@ -1,4 +1,5 @@
 import "server-only";
+import { aplicarReativacao } from "@/lib/reativacao-tela";
 
 /**
  * Permissão própria da Gestão de pauta (chave "pauta-gestao"). Antes, as telas do menu Gestão de pauta valiam para
@@ -38,6 +39,22 @@ export function aplicarPermissaoPauta(html: string): string {
   for (const [de, para] of TROCAS) {
     if (s.split(de).length !== 2) throw new Error("ponto de troca da permissão da Gestão de pauta não encontrado exatamente uma vez");
     s = s.replace(de, () => para);
+  }
+  // Reativação de leads: tela no menu Operação, visível só para quem tiver a permissão (ninguém recebe por padrão).
+  {
+    const fora = '["equipe-reativacao"].forEach(function(e){D[e].out=!0})';
+    if (s.split(fora).length !== 2) throw new Error("ponto de troca da Reativação não encontrado exatamente uma vez");
+    s = s.replace(fora, () => '(D["equipe-reativacao"].m="operacao")');
+    const grupo = '["equipe-reativacao","Reativação de leads","Minha Equipe"]';
+    if (s.split(grupo).length !== 2) throw new Error("ponto de troca do grupo da Reativação não encontrado exatamente uma vez");
+    s = s.replace(grupo, () => '["equipe-reativacao","Reativação de leads","Operação"]');
+    // O menu Operação aparece também para quem só tem a Reativação (sem precisar de Roletas ou Check-in).
+    const menuOp = 'if(P["operacao-roletas"]||P["operacao-checkin"])m.push("operacao");';
+    if (s.split(menuOp).length === 2) s = s.replace(menuOp, () => 'if(P["operacao-roletas"]||P["operacao-checkin"]||P["equipe-reativacao"])m.push("operacao");');
+    // Etiqueta "novo" no menu Operação, junto com a da Gestão de pauta (mesma data de fim).
+    const novoOp = '(o==="pauta"&&new Date()';
+    if (s.split(novoOp).length === 2) s = s.replace(novoOp, () => '((o==="pauta"||o==="operacao")&&new Date()');
+    s = aplicarReativacao(s);
   }
   return s;
 }
