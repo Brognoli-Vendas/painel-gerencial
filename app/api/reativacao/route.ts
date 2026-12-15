@@ -88,21 +88,30 @@ type Emps = Record<string, [string, number][]>;
  * A cópia renova sozinha em segundo plano quando passa de 3 horas.
  */
 async function lerNekt(): Promise<unknown[][]> {
-  const r = await nektSql(
-    `SELECT s.ag, i.value emp, count(*) n, array_join(array_agg(concat(CAST(d.contact_id AS VARCHAR),':',CAST(d.id AS VARCHAR),':',coalesce(CAST(date(d.closedate) AS VARCHAR),''))),',') x ` +
-      `FROM "nekt_trusted"."bitrix_deals" d ` +
-      `JOIN "nekt_trusted"."bitrix_contacts" c ON CAST(c.id AS VARCHAR)=CAST(d.contact_id AS VARCHAR) ` +
-      `JOIN ${sqlDealEmp} i ON i.id=CAST(d.uf_crm_657c9b80de75e AS VARCHAR) ` +
-      `JOIN (${Object.values(AGENCIA).map((x) => sqlSpa(x.ag)).join(" UNION ")}) s ON s.k=${CHAVE(ALIAS)} ` +
-      `WHERE d.stage_semantic_id='F' AND d.category_id='7' AND c.uf_crm_1723063891=6006 AND d.contact_id IS NOT NULL GROUP BY 1,2`,
+  // 12 consultas pequenas em paralelo (3 agências x 4 fatias): a Nekt devolve respostas menores e o tempo total é o de uma consulta.
+  const partes = Object.values(AGENCIA).flatMap((x) => [0, 1, 2, 3].map((f) => ({ ag: x.ag, f })));
+  const rs = await Promise.all(
+    partes.map(({ ag, f }) =>
+      nektSql(
+        `SELECT s.ag, i.value emp, count(*) n, array_join(array_agg(concat(CAST(d.contact_id AS VARCHAR),':',CAST(d.id AS VARCHAR),':',coalesce(CAST(date(d.closedate) AS VARCHAR),''))),',') x ` +
+          `FROM "nekt_trusted"."bitrix_deals" d ` +
+          `JOIN "nekt_trusted"."bitrix_contacts" c ON CAST(c.id AS VARCHAR)=CAST(d.contact_id AS VARCHAR) ` +
+          `JOIN ${sqlDealEmp} i ON i.id=CAST(d.uf_crm_657c9b80de75e AS VARCHAR) ` +
+          `JOIN (${sqlSpa(ag)}) s ON s.k=${CHAVE(ALIAS)} ` +
+          `WHERE d.stage_semantic_id='F' AND d.category_id='7' AND c.uf_crm_1723063891=6006 AND d.contact_id IS NOT NULL AND mod(CAST(d.id AS BIGINT),4)=${f} GROUP BY 1,2`,
+      ),
+    ),
   );
   const linhas: unknown[][] = [];
-  for (const l of r.linhas) {
-    const itens = l[3] ? l[3].split(",") : [];
-    if (itens.length !== Number(l[2])) throw new Error("base incompleta");
-    for (const it of itens) {
-      const [c, d, dt] = it.split(":");
-      linhas.push([l[0], c, d, l[1], dt || ""]);
+  for (const r of rs) {
+    if (r.truncado) throw new Error("base truncada");
+    for (const l of r.linhas) {
+      const itens = l[3] ? l[3].split(",") : [];
+      if (itens.length !== Number(l[2])) throw new Error("base incompleta");
+      for (const it of itens) {
+        const [c, d, dt] = it.split(":");
+        linhas.push([l[0], c, d, l[1], dt || ""]);
+      }
     }
   }
   if (!linhas.length) throw new Error("base vazia");
