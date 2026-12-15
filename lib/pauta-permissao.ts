@@ -40,8 +40,8 @@ export function aplicarPermissaoPauta(html: string): string {
     if (s.split(de).length !== 2) throw new Error("ponto de troca da permissão da Gestão de pauta não encontrado exatamente uma vez");
     s = s.replace(de, () => para);
   }
-  // Só fora da produção: a tela Reativação de leads fica liberada para análise (em produção continua fora até ter tabela própria). Fica no menu Operação.
-  if (process.env.VERCEL_ENV !== "production") {
+  // Reativação de leads: tela no menu Operação, visível só para quem tiver a permissão (ninguém recebe por padrão).
+  {
     const fora = '["equipe-reativacao"].forEach(function(e){D[e].out=!0})';
     if (s.split(fora).length !== 2) throw new Error("ponto de troca da Reativação não encontrado exatamente uma vez");
     s = s.replace(fora, () => '(D["equipe-reativacao"].m="operacao")');

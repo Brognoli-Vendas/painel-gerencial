@@ -54,17 +54,14 @@ export function permissoesPadrao(u: Pick<Perfil, "nivel" | "vertical" | "admin">
   p["col-lanc"] = false;
   p["col-prontos"] = false;
   const on = (...ks: string[]) => ks.forEach((k) => (p[k] = true));
-  const lanc = u.vertical === "lancamentos";
+  // Reativação de leads (telas equipe-reativacao, act-reat e act-apv): ninguém recebe por padrão; só quem for liberado na tela de usuários.
 
   p["inicio"] = true;
   if (u.nivel === "diretoria") {
     on("bi-fechamentos", "bi-metas", "equipe-desempenho", "operacao-roletas", "operacao-checkin", "act-fila", "act-csv");
-    if (u.vertical !== "terceiros") p["equipe-reativacao"] = true;
-    if (lanc) p["act-apv"] = true;
   }
   if (u.nivel === "gerente") {
     on("equipe-desempenho", "operacao-roletas", "operacao-checkin", "act-fila", "act-manual", "act-csv");
-    if (lanc) on("equipe-reativacao", "act-reat");
   }
   if (u.nivel === "assistente") on("operacao-roletas", "operacao-checkin", "act-fila", "act-manual");
   if (u.admin) on("admin-usuarios", "admin-log");
