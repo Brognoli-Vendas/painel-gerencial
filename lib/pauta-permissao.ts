@@ -51,6 +51,9 @@ export function aplicarPermissaoPauta(html: string): string {
     // O menu Operação aparece também para quem só tem a Reativação (sem precisar de Roletas ou Check-in).
     const menuOp = 'if(P["operacao-roletas"]||P["operacao-checkin"])m.push("operacao");';
     if (s.split(menuOp).length === 2) s = s.replace(menuOp, () => 'if(P["operacao-roletas"]||P["operacao-checkin"]||P["equipe-reativacao"])m.push("operacao");');
+    // Etiqueta "novo" no menu Operação, junto com a da Gestão de pauta (mesma data de fim).
+    const novoOp = '(o==="pauta"&&new Date()';
+    if (s.split(novoOp).length === 2) s = s.replace(novoOp, () => '((o==="pauta"||o==="operacao")&&new Date()');
     s = aplicarReativacao(s);
   }
   return s;
