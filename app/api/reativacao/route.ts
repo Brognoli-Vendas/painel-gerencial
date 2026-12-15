@@ -76,6 +76,9 @@ async function escopo() {
   return { perfil, macros: [...macros], nomes, todas, solicitar: permissoes["act-reat"] === true || permissoes["act-apv"] === true };
 }
 
+/** Opção coringa do campo Empreendimento no Bitrix (sem produto real): nunca aparece na lista nem entra nas buscas (pedido de 14/12/2026). */
+const SEM_PRODUTO = "EMPREENDIMENTO ZERO";
+
 /** Contatos inativos com negócio perdido (Vendas/Lançamentos) na macrorregião, por empreendimento, no período de perda. */
 function sqlBase(macroId: number, de: string, ate: string, emps: string[] | null) {
   const filtroEmp = emps ? `AND i.value IN (${emps.map(sqlLit).join(",")})` : "";
@@ -86,6 +89,7 @@ function sqlBase(macroId: number, de: string, ate: string, emps: string[] | null
     `LEFT JOIN (SELECT it.id AS id, it.value AS value FROM "nekt_trusted"."bitrix_deal_fields" f CROSS JOIN UNNEST(f.items) AS t(it) WHERE upper(f.id)='UF_CRM_657C9B80DE75E') i ` +
     `ON i.id=CAST(d.uf_crm_657c9b80de75e AS VARCHAR) ` +
     `WHERE d.stage_semantic_id='F' AND d.category_id='7' AND c.uf_crm_1723063891=6006 AND d.contact_id IS NOT NULL ` +
+    `AND coalesce(i.value,'')<>'${SEM_PRODUTO}' ` +
     `AND d.uf_crm_1700443736=${macroId} AND date(d.closedate) BETWEEN date '${de}' AND date '${ate}' ${filtroEmp}`
   );
 }
@@ -135,7 +139,7 @@ async function calcularEmps(): Promise<Emps> {
   const r = await nektSql(
     `SELECT d.uf_crm_1700443736 m, i.value e, count(DISTINCT d.contact_id) c FROM "nekt_trusted"."bitrix_deals" d ` +
       `JOIN "nekt_trusted"."bitrix_contacts" ct ON CAST(ct.id AS VARCHAR)=CAST(d.contact_id AS VARCHAR) ` +
-      `JOIN (SELECT it.id AS id, it.value AS value FROM "nekt_trusted"."bitrix_deal_fields" f CROSS JOIN UNNEST(f.items) AS t(it) WHERE upper(f.id)='UF_CRM_657C9B80DE75E') i ON i.id=CAST(d.uf_crm_657c9b80de75e AS VARCHAR) ` +
+      `JOIN (SELECT it.id AS id, it.value AS value FROM "nekt_trusted"."bitrix_deal_fields" f CROSS JOIN UNNEST(f.items) AS t(it) WHERE upper(f.id)='UF_CRM_657C9B80DE75E' AND it.value<>'${SEM_PRODUTO}') i ON i.id=CAST(d.uf_crm_657c9b80de75e AS VARCHAR) ` +
       `WHERE d.stage_semantic_id='F' AND d.category_id='7' AND ct.uf_crm_1723063891=6006 AND d.uf_crm_1700443736 IN (${Object.values(MACRO_ID).join(",")}) ` +
       `GROUP BY 1,2 HAVING count(DISTINCT d.contact_id)>=1 ORDER BY 1,3 DESC`,
   );
