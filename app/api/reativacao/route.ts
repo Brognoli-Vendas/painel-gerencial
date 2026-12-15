@@ -88,8 +88,8 @@ type Emps = Record<string, [string, number][]>;
  * A cópia renova sozinha em segundo plano quando passa de 3 horas.
  */
 async function lerNekt(): Promise<unknown[][]> {
-  // 12 consultas pequenas em paralelo (3 agências x 4 fatias): a Nekt devolve respostas menores e o tempo total é o de uma consulta.
-  const partes = Object.values(AGENCIA).flatMap((x) => [0, 1, 2, 3].map((f) => ({ ag: x.ag, f })));
+  // 6 consultas em paralelo (3 agências x 2 fatias): a Nekt devolve respostas menores e o tempo total é o de uma consulta.
+  const partes = Object.values(AGENCIA).flatMap((x) => [0, 1].map((f) => ({ ag: x.ag, f })));
   const rs = await Promise.all(
     partes.map(({ ag, f }) =>
       nektSql(
@@ -98,7 +98,8 @@ async function lerNekt(): Promise<unknown[][]> {
           `JOIN "nekt_trusted"."bitrix_contacts" c ON CAST(c.id AS VARCHAR)=CAST(d.contact_id AS VARCHAR) ` +
           `JOIN ${sqlDealEmp} i ON i.id=CAST(d.uf_crm_657c9b80de75e AS VARCHAR) ` +
           `JOIN (${sqlSpa(ag)}) s ON s.k=${CHAVE(ALIAS)} ` +
-          `WHERE d.stage_semantic_id='F' AND d.category_id='7' AND c.uf_crm_1723063891=6006 AND d.contact_id IS NOT NULL AND mod(CAST(d.id AS BIGINT),4)=${f} GROUP BY 1,2`,
+          `WHERE d.stage_semantic_id='F' AND d.category_id='7' AND c.uf_crm_1723063891=6006 AND d.contact_id IS NOT NULL AND mod(CAST(d.id AS BIGINT),2)=${f} GROUP BY 1,2`,
+        55_000,
       ),
     ),
   );
@@ -124,7 +125,7 @@ function renovarBase(): Promise<void> {
     renovando = (async () => {
       const n = await rpcSegredo<number>("re_base_gravar", { p_linhas: await lerNekt() }, 45_000);
       if (!n) throw new Error("não gravou");
-    })().finally(() => { renovando = null; });
+    })().catch((e) => { console.error("reativacao: falha ao renovar a base", e instanceof Error ? e.message : e); throw e; }).finally(() => { renovando = null; });
   }
   return renovando;
 }
@@ -134,11 +135,11 @@ let memo: { em: number; dado: Mapa } | null = null;
 async function empreendimentos(): Promise<Mapa> {
   if (memo && Date.now() - memo.em < 60_000) return memo.dado;
   const ler = () => rpcSegredo<{ mapa: Mapa; idade: number | null }>("re_base_mapa", {}, 10_000);
-  let r = await ler();
+  const r = await ler();
   if (!r || r.idade == null || !Object.keys(r.mapa).length) {
-    await renovarBase();
-    r = await ler();
-    if (!r) throw new Error("base indisponível");
+    // Base ainda vazia: monta em segundo plano e avisa a tela (ela tenta de novo em instantes).
+    after(() => renovarBase().then(() => undefined, () => undefined));
+    throw new Error("base em preparação");
   } else if (r.idade > 3 * 3600) {
     after(() => renovarBase().then(() => undefined, () => undefined));
   }

@@ -26,6 +26,7 @@ async function chamar(
   body: unknown,
   sessao: string | null,
   esperaResposta: boolean,
+  tempoMs = TEMPO_LIMITE_MS,
 ): Promise<Resposta> {
   const { url, token } = config();
   if (!url || !token) throw new Error("Nekt não configurada (faltam NEKT_MCP_URL ou NEKT_MCP_TOKEN).");
@@ -42,7 +43,7 @@ async function chamar(
     headers,
     body: JSON.stringify(body),
     cache: "no-store",
-    signal: AbortSignal.timeout(TEMPO_LIMITE_MS),
+    signal: AbortSignal.timeout(tempoMs),
   });
   const novaSessao = r.headers.get("mcp-session-id") ?? sessao;
   if (!r.ok && r.status !== 202) {
@@ -73,7 +74,7 @@ type RespostaRpc = {
 };
 
 /** Executa uma consulta SQL de leitura na Nekt e devolve colunas e linhas (tudo texto). */
-export async function nektSql(sql: string): Promise<ResultadoSql> {
+export async function nektSql(sql: string, tempoMs = TEMPO_LIMITE_MS): Promise<ResultadoSql> {
   const init = await chamar(
     {
       jsonrpc: "2.0",
@@ -100,6 +101,7 @@ export async function nektSql(sql: string): Promise<ResultadoSql> {
     },
     sessao,
     true,
+    tempoMs,
   );
   const rpc = res.corpo as RespostaRpc | null;
   if (!rpc) throw new Error("Nekt devolveu resposta vazia.");
