@@ -48,6 +48,9 @@ export function aplicarPermissaoPauta(html: string): string {
     const grupo = '["equipe-reativacao","Reativação de leads","Minha Equipe"]';
     if (s.split(grupo).length !== 2) throw new Error("ponto de troca do grupo da Reativação não encontrado exatamente uma vez");
     s = s.replace(grupo, () => '["equipe-reativacao","Reativação de leads","Operação"]');
+    // O menu Operação aparece também para quem só tem a Reativação (sem precisar de Roletas ou Check-in).
+    const menuOp = 'if(P["operacao-roletas"]||P["operacao-checkin"])m.push("operacao");';
+    if (s.split(menuOp).length === 2) s = s.replace(menuOp, () => 'if(P["operacao-roletas"]||P["operacao-checkin"]||P["equipe-reativacao"])m.push("operacao");');
     s = aplicarReativacao(s);
   }
   return s;
