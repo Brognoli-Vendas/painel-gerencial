@@ -56,7 +56,7 @@ function fimPrevisto(ini: string, dias: number, feriados: string[]): string {
 
 const sqlLit = (s: string) => "'" + s.replace(/'/g, "''") + "'";
 
-/** Escopo da pessoa: macrorregiões liberadas das equipes de Lançamentos que ela enxerga (Borda, nomes sem mapeamento e regiões não liberadas ficam de fora). */
+/** Escopo da pessoa: macrorregiões das equipes de Lançamentos que ela enxerga (Borda e nomes sem mapeamento ficam de fora). */
 async function escopo() {
   const { perfil, permissoes } = await exigirSessao();
   if (permissoes["equipe-reativacao"] !== true) return null;
@@ -89,12 +89,28 @@ function sqlBase(macroId: number, de: string, ate: string, emps: string[] | null
 }
 
 /** Um contato por linha (o negócio perdido mais recente dele na busca). */
-async function contatos(macro: string, de: string, ate: string, emps: string[] | null) {
+const UM_POR_CONTATO = (base: string) =>
+  `SELECT contato, deal, emp FROM (SELECT b.*, row_number() OVER (PARTITION BY contato ORDER BY dt DESC, deal DESC) rn FROM (${base}) b) WHERE rn=1`;
+
+/** Quantidade real de contatos por empreendimento (a Nekt só devolve 1000 linhas por consulta, por isso a contagem é feita na consulta). */
+async function contagem(macro: string, de: string, ate: string, emps: string[] | null): Promise<[string, number][]> {
   const id = MACRO_ID[macro];
-  const r = await nektSql(
-    `SELECT contato, deal, emp FROM (SELECT b.*, row_number() OVER (PARTITION BY contato ORDER BY dt DESC, deal DESC) rn FROM (${sqlBase(id, de, ate, emps)}) b) WHERE rn=1 ORDER BY emp, contato`,
-  );
-  return r.linhas.map((l) => ({ contato_id: l[0], deal_id: l[1], empreendimento: l[2] }));
+  const r = await nektSql(`SELECT emp, count(*) c FROM (${UM_POR_CONTATO(sqlBase(id, de, ate, emps))}) GROUP BY emp ORDER BY c DESC`);
+  return r.linhas.map((l) => [l[0], Number(l[1])] as [string, number]);
+}
+
+/** Os primeiros `limite` contatos, em páginas de 1000 (limite da Nekt por consulta). */
+async function contatos(macro: string, de: string, ate: string, emps: string[] | null, limite: number) {
+  const id = MACRO_ID[macro];
+  const base = `${UM_POR_CONTATO(sqlBase(id, de, ate, emps))} ORDER BY emp, contato`;
+  const out: { contato_id: string; deal_id: string; empreendimento: string }[] = [];
+  while (out.length < limite) {
+    const n = Math.min(1000, limite - out.length);
+    const r = await nektSql(`${base} OFFSET ${out.length} LIMIT ${n}`);
+    for (const l of r.linhas) out.push({ contato_id: l[0], deal_id: l[1], empreendimento: l[2] });
+    if (r.linhas.length < n) break;
+  }
+  return out;
 }
 
 let cacheBase: { em: number; dado: Record<string, [string, number][]> } | null = null;
@@ -171,12 +187,6 @@ export async function POST(req: Request) {
     if (!lista.length) return json({ erro: "escolha ao menos um empreendimento" }, 400);
   }
 
-  let linhas;
-  try { linhas = await contatos(macro, de, ate, lista); } catch { return json({ erro: "Nekt indisponível" }, 502); }
-  const porEmp = new Map<string, number>();
-  for (const l of linhas) porEmp.set(l.empreendimento, (porEmp.get(l.empreendimento) ?? 0) + 1);
-  const total = linhas.length;
-
   const cfg = await config();
   const dest = c.dest === "Roleta diária" ? "Roleta diária" : "Gerente";
   const tetoG = Number(cfg.teto_gerente_dia ?? 100), tetoC = Number(cfg.teto_por_corretor_roleta ?? 50);
@@ -184,19 +194,26 @@ export async function POST(req: Request) {
   const cota = dest === "Gerente" ? tetoG : tetoC * corPrev;
   const maxDias = Number(cfg.max_dias_uteis ?? 10);
   const feriados = (cfg.feriados ?? "").split(",").filter(Boolean);
+
+  let porEmp: [string, number][];
+  try { porEmp = await contagem(macro, de, ate, lista); } catch { return json({ erro: "Nekt indisponível" }, 502); }
+  const total = porEmp.reduce((x, y) => x + y[1], 0);
+  const limite = cota * maxDias; // 10 dias úteis de envio; o que passar disso fica para uma nova solicitação
   const dias = Math.min(maxDias, Math.max(1, Math.ceil(total / cota)));
   const inicio = DT.test(ini) && ini >= hoje ? ini : somaDias(hoje, 1);
   const fim = fimPrevisto(inicio, dias, feriados);
 
   if (c.acao === "estimar") {
-    return json({ total, porEmp: [...porEmp.entries()], dias, fim, cota });
+    return json({ total, porEmp, dias, fim, cota, limite });
   }
 
   // solicitar
   if (!e.solicitar) return json({ erro: "sem permissão para solicitar" }, 403);
   if (cfg.pausado === "sim") return json({ erro: "Reativação pausada pela administração" }, 423);
   if (!total) return json({ erro: "a busca não encontrou contatos" }, 422);
-  const fila = linhas.slice(0, cota * maxDias); // o que passar do limite fica para uma nova solicitação
+  let fila;
+  try { fila = await contatos(macro, de, ate, lista, Math.min(total, limite)); } catch { return json({ erro: "Nekt indisponível" }, 502); }
+  if (!fila.length) return json({ erro: "a busca não encontrou contatos" }, 422);
   const equipe = (e.nomes[macro] ?? [])[0] ?? null;
   const r = await rpcSegredo<{ id: number; codigo: string }[]>("re_criar", {
     p_sol: {
