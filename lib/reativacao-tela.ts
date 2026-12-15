@@ -23,6 +23,10 @@ function reNorm(l){var z=function(d){return d?(function(x){return("0"+x.getDate(
 function reApi(corpo){return fetch("/api/reativacao",corpo?{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(corpo)}:{}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j&&j.erro?j.erro:"falha");return j})})}
 function reCarrega(){var e=i.re||(i.re=reEstado());if(e.carr)return;e.carr=!0;e.falha="";return reApi().then(function(j){e.api=j;e.reqs=reNorm(j.solicitacoes);e.carr=!1;E()}).catch(function(x){e.carr=!1;e.falha=String(x&&x.message||"indisponível");E()})}
 function reEstima(){var e=i.re,a=e.f,k=reKey(a);if(e.estBusy||(e.est&&e.est.key===k&&!e.est.erro))return;e.estBusy=!0;var body={acao:"estimar",tipo:a.tipo,macro:a.macro,emps:a.emps,de:a.de,ate:a.ate,ini:a.ini,dest:a.dest};reApi(body).then(function(j){e.est={key:k,total:j.total,per:j.porEmp,dias:j.dias,fim:j.fim,cota:j.cota,erro:""};e.estBusy=!1;E()}).catch(function(x){e.est={key:k,total:0,per:[],dias:1,fim:a.ini,cota:reCap(a),erro:String(x&&x.message||"falha")};e.estBusy=!1;E()})}
+function reOk(a){var sel=a.tipo==="macro"||(a.tipo==="emp"&&a.emps.length>0);return sel&&!!a.de&&!!a.ate&&a.de>="2000-01-01"&&a.ate<=reIso(-60)&&a.de<=a.ate&&!!a.ini&&a.ini>=reIso(0)}
+if(!window.__reIn){window.__reIn=1;var reMap={"re-de":"de","re-ate":"ate","re-ini":"ini","re-macro":"macro"};
+["input","change"].forEach(function(t){document.addEventListener(t,function(ev){var id=ev.target&&ev.target.id,k=reMap[id];if(!k)return;ev.stopImmediatePropagation();var q=i.re;if(!q||!q.f)return;q.f[k]=ev.target.value;if(k==="macro"){q.f.emps=[];q.est=null;return E()}q.est=null;q.dirty=1;var b=document.querySelector('[data-re="search"]');if(b)b.disabled=!reOk(q.f)||!!q.estBusy;var r=document.querySelector('[data-re="request"]');if(r)r.disabled=!0},!0)});
+document.addEventListener("focusout",function(ev){var id=ev.target&&ev.target.id;if(!reMap[id]||reMap[id]==="macro")return;var q=i.re;if(!q||!q.dirty)return;var n=ev.relatedTarget;if(n&&n.closest&&n.closest("[data-re]"))return;q.dirty=0;E()},!0)}
 if(!window.__reDd){window.__reDd=1;document.addEventListener("click",function(ev){var q=i.re;if(q&&q.dd&&!ev.target.closest(".re-dd")){q.dd=!1;E()}})}
 window.__reClick=function(x){var e=i.re||(i.re=reEstado()),a=e.f;
 if(x.indexOf("tipo:")===0){a.tipo=x.slice(5);e.dd=!1}
@@ -32,9 +36,9 @@ else if(x==="reload"){e.falha="";e.carr=!1;e.api=null;return reCarrega()}
 else if(x.indexOf("emp:")===0){var n=x.slice(4),p=a.emps.indexOf(n);p<0?a.emps.push(n):a.emps.splice(p,1)}
 else if(x==="all"){var al=reEmps().map(function(y){return y[0]});a.emps=a.emps.length===al.length?[]:al}
 else if(x.indexOf("ex:")===0){var c0=x.slice(3);e.exp[c0]=!e.exp[c0]}
-else if(x==="search"){reEstima()}
+else if(x==="search"){e.dirty=0;if(!reOk(a))return E();reEstima()}
 else if(x==="clear"){var ap=e.api,rq=e.reqs;i.re=reEstado();i.re.api=ap;i.re.reqs=rq;return E()}
-else if(x==="request"){if(e.busy)return;e.busy=!0;e.msg="";E();reApi({acao:"solicitar",tipo:a.tipo,macro:a.macro,emps:a.emps,de:a.de,ate:a.ate,ini:a.ini,dest:a.dest}).then(function(j){e.msg="Solicitação "+j.codigo+" registrada"+(j.truncada?" (parte da base ficou para uma nova solicitação, pelo limite de dias úteis)":"")+".";e.busy=!1;e.est=null;e.carr=!1;e.api=null;reCarrega()}).catch(function(z){e.msg="Não foi possível solicitar: "+String(z&&z.message||"falha");e.busy=!1;E()});return}
+else if(x==="request"){if(e.busy||!(e.est&&e.est.key===reKey(a)&&!e.est.erro))return;e.busy=!0;e.msg="";E();reApi({acao:"solicitar",tipo:a.tipo,macro:a.macro,emps:a.emps,de:a.de,ate:a.ate,ini:a.ini,dest:a.dest}).then(function(j){e.msg="Solicitação "+j.codigo+" registrada"+(j.truncada?" (parte da base ficou para uma nova solicitação, pelo limite de dias úteis)":"")+".";e.busy=!1;e.est=null;e.carr=!1;e.api=null;reCarrega()}).catch(function(z){e.msg="Não foi possível solicitar: "+String(z&&z.message||"falha");e.busy=!1;E()});return}
 else if(x.indexOf("cancel:")===0){e.cancel=x.slice(7);e.erro=!1}
 else if(x==="cancel-no"){e.cancel=null;e.erro=!1}
 else if(x==="cancel-yes"){var t=document.getElementById("rc-motivo"),m=t?t.value.trim():"";if(!m){e.erro=!0;return E()}
