@@ -67,6 +67,8 @@ async function escopo() {
 
 /** Macrorregiões usadas nas solicitações feitas antes da troca do filtro (14/12/2026); mantêm a lista visível. */
 const MACROS_ANTIGAS = ["Região Central da Ilha", "Região Leste e Sul da Ilha", "Região Norte da Ilha"];
+/** Macrorregiões que não são opção de busca (pedido de 14/12/2026). */
+const MACROS_FORA = ["Região Norte de SC"];
 /** Opção coringa do campo Empreendimento no Bitrix (sem produto real): nunca aparece na lista nem entra nas buscas (pedido de 14/12/2026). */
 const SEM_PRODUTO = "EMPREENDIMENTO ZERO";
 
@@ -154,7 +156,7 @@ async function calcularMapa(): Promise<Mapa> {
 /** Junta as agências da pessoa: macrorregião -> empreendimentos (sem repetir), macrorregiões com mais contatos primeiro. */
 function visao(mapa: Mapa, ags: string[]): Emps {
   const tmp: Record<string, Map<string, number>> = {};
-  for (const ag of ags) for (const [m, lista] of Object.entries(mapa[ag] ?? {})) for (const [n, q] of lista) { const mm = (tmp[m] ||= new Map()); mm.set(n, Math.max(mm.get(n) ?? 0, q)); }
+  for (const ag of ags) for (const [m, lista] of Object.entries(mapa[ag] ?? {})) if (!MACROS_FORA.includes(m)) for (const [n, q] of lista) { const mm = (tmp[m] ||= new Map()); mm.set(n, Math.max(mm.get(n) ?? 0, q)); }
   const tot = (m: string) => [...tmp[m].values()].reduce((x, y) => x + y, 0);
   return Object.fromEntries(Object.keys(tmp).sort((a, b) => tot(b) - tot(a)).map((m) => [m, [...tmp[m].entries()].sort((a, b) => b[1] - a[1])]));
 }
