@@ -27,6 +27,15 @@ const TROCAS: [string, string][] = [
     'imóveis que saíram da pauta no período | ',
     'imóveis que entraram na pauta no período | ',
   ],
+  // padrão por nível na tela de usuários (navegador): a Reativação não vem ligada para ninguém; quem libera é a própria tela de permissões
+  [
+    ']),e.vert!=="Prontos"&&(s["equipe-reativacao"]=!0),t&&(s["act-apv"]=!0))',
+    ']))',
+  ],
+  [
+    ']),t&&n(["equipe-reativacao","act-reat"]))',
+    ']))',
+  ],
   // lista de telas na gaveta de permissões (sem padrão por nível: ninguém recebe sozinho)
   [
     '["equipe-reativacao","Reativação de leads","Minha Equipe"]',
