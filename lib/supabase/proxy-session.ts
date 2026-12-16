@@ -25,7 +25,7 @@ export async function atualizarSessao(request: NextRequest) {
   const { data: claims } = await supabase.auth.getClaims();
   const data = { user: claims?.claims?.sub ? { id: claims.claims.sub } : null };
   const rota = request.nextUrl.pathname;
-  const publica = rota === "/login" || rota.startsWith("/auth/");
+  const publica = rota === "/login" || rota.startsWith("/auth/") || rota.startsWith("/checkin/") || rota === "/api/checkin";
 
   if (!data.user && !publica) {
     const url = request.nextUrl.clone();
