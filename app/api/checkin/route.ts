@@ -40,5 +40,5 @@ export async function POST(req: Request) {
     resultado: r.ok ? r.resultado : r.erro ?? "erro", posicao: r.posicao ?? null, modo: r.modo,
     termos: acao === "entrada" ? eq.termos_versao : undefined, ip_hash: ipHash,
   });
-  return json({ ok: r.ok, erro: r.erro ?? null, nome: r.nome, plantao: r.plantao, status: r.status, posicao: r.posicao, total: r.total, modo: r.modo, resultado: r.resultado });
+  return json({ ok: r.ok, erro: r.erro ?? null, nome: r.ok ? r.nome : undefined, plantao: r.plantao, status: r.status, posicao: r.posicao, total: r.total, modo: r.modo, resultado: r.resultado });
 }
