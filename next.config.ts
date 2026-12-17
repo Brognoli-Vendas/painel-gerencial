@@ -6,7 +6,7 @@ const config: NextConfig = {
   async headers() {
     return [
       {
-        source: "/((?!log-embed|operacao-embed/operacao-).*)",
+        source: "/((?!log-embed).*)",
         headers: [
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Content-Type-Options", value: "nosniff" },
@@ -17,9 +17,9 @@ const config: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
-      ...["/log-embed", "/operacao-embed/operacao-roletas", "/operacao-embed/operacao-checkin"].map((source) => ({
-        // Só estas páginas (log e telas de Operação) podem ser embutidas, e apenas pelo próprio painel (mesma origem).
-        source,
+      {
+        // Só esta página pode ser embutida, e apenas pelo próprio painel (mesma origem).
+        source: "/log-embed",
         headers: [
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "X-Content-Type-Options", value: "nosniff" },
@@ -28,7 +28,7 @@ const config: NextConfig = {
           { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
-      })),
+      },
     ];
   },
 };
