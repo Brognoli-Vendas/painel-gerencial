@@ -1,6 +1,8 @@
 import { exigirSessao } from "@/lib/sessao";
 import { rpcSegredo } from "@/lib/rpc-segredo";
 import { chamarN8n, registrar, equipesVisiveis, type RespostaN8n } from "@/lib/checkin";
+import { EQUIPES_CADASTRO } from "@/lib/equipes-codigos";
+import { representante, equipesDaRoleta } from "@/lib/roleta-grupos";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -46,7 +48,7 @@ export async function POST(req: Request) {
   const eq = String(b.equipe ?? "");
   const user = String(b.user ?? "").replace(/\D/g, "");
   if (!user || user.length > 8 || (b.op !== "entrada" && b.op !== "saida")) return json({ erro: "dados" }, 400);
-  if (!equipesVisiveis(perfil).some((e) => e.codigo === eq)) return json({ erro: "equipe" }, 403);
+  if (!equipesVisiveis(perfil).some((e) => representante(e.codigo) === representante(eq))) return json({ erro: "equipe" }, 403);
   const r = await chamarN8n({ equipe: eq, acao: b.op, user });
   if (!r) return json({ ok: false, erro: "indisponivel" }, 502);
   await registrar({ equipe: eq, user, nome: r.nome, plantao: r.plantao, acao: "manual_" + b.op, resultado: (r.ok ? r.resultado : r.erro ?? "erro") + " | por " + perfil.nome, posicao: r.posicao ?? null, modo: r.modo, ip_hash: "painel:" + perfil.id });
@@ -68,7 +70,15 @@ function plantaoDe(nome: string, i: number): "m" | "t" {
   return i === 0 ? "m" : "t";
 }
 
-async function montarPainel(visiveis: ReturnType<typeof equipesVisiveis>) {
+async function montarPainel(visiveisPorEquipe: ReturnType<typeof equipesVisiveis>) {
+  // A roleta é da agência e da vertical: equipes que dividem a mesma roleta viram uma só (a representante), vista por todos os gerentes delas.
+  const visiveis: ReturnType<typeof equipesVisiveis> = [];
+  for (const e of visiveisPorEquipe) {
+    const rep = representante(e.codigo);
+    if (visiveis.some((v) => v.codigo === rep)) continue;
+    const eq = rep === e.codigo ? e : EQUIPES_CADASTRO.find((x) => x.codigo === rep);
+    if (eq) visiveis.push(eq);
+  }
   const rs = await Promise.all(visiveis.map((e) => chamarN8n({ equipe: e.codigo, acao: "fila" })));
   const ids = new Set<number>();
   rs.forEach((r) => r?.filas?.forEach((f) => f.corretores.forEach((c) => ids.add(Number(c.id)))));
@@ -96,14 +106,14 @@ async function montarPainel(visiveis: ReturnType<typeof equipesVisiveis>) {
           if (!ult || l.ult > ult.ts) ult = { id: c.id, ts: l.ult, deal: l.deal };
         }
       }
-      roletas.push({ team: e.codigo, pl, nome: f.nome, pos: f.pos, cors: f.corretores, recv, ult, modo: r.modo ?? null });
+      roletas.push({ team: e.codigo, teams: equipesDaRoleta(e.codigo), pl, nome: f.nome, pos: f.pos, cors: f.corretores, recv, ult, modo: r.modo ?? null });
     });
   });
   const hoje = diaSP(new Date());
-  const cods = new Set(visiveis.map((e) => e.codigo));
+  const cods = new Set(visiveis.flatMap((e) => equipesDaRoleta(e.codigo)));
   const log = (hist ?? [])
     .filter((l) => cods.has(l.equipe_codigo) && l.acao !== "consultar" && diaSP(new Date(l.criado_em)) === hoje && /^(entrada|saida)/.test(l.resultado ?? ""))
-    .map((l) => ({ team: l.equipe_codigo, ts: l.criado_em, user: l.bitrix_user_id, nome: l.nome, acao: l.acao, teste: l.modo === "sombra", t: hSP(l.criado_em) >= 13 || hSP(l.criado_em) < 1 ? "t" : "m" }));
+    .map((l) => ({ team: representante(l.equipe_codigo), eq: l.equipe_codigo, ts: l.criado_em, user: l.bitrix_user_id, nome: l.nome, acao: l.acao, teste: l.modo === "sombra", t: hSP(l.criado_em) >= 13 || hSP(l.criado_em) < 1 ? "t" : "m" }));
   const links: Record<string, string> = {};
   for (const a of tokens ?? []) {
     if (!a.ativo) continue;
