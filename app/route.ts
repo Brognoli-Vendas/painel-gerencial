@@ -6,6 +6,7 @@ import { aplicarHist } from "@/lib/trocas-hist";
 import { aplicarAdmin } from "@/lib/admin-extra";
 import { aplicarPaginacaoUsuarios } from "@/lib/admin-paginacao";
 import { aplicarOperacao } from "@/lib/operacao-embed";
+import { idsBitrix } from "@/lib/bitrix-ids";
 import { carregarUsuariosAdmin } from "@/lib/usuarios-admin";
 import { aplicarPermissoes, restringirDados } from "@/lib/permissoes-cliente";
 import { comAjusteCelular } from "@/lib/mobile-css";
@@ -60,6 +61,10 @@ export async function GET(req: Request) {
     const temporariasP = iniciarTemporarias(perfil);
     const [usuarios, dadosBase] = await Promise.all([usuariosP, carregarDados(perfil)]);
     const dados = restringirDados(await comVendasTemporarias(dadosBase, perfil, temporariasP), permissoes);
+    if (permissoes["operacao-roletas"] || permissoes["operacao-checkin"]) {
+      const ids = await idsBitrix(); // ID do Bitrix de cada corretor, para o check-in manual e para casar a fila das roletas
+      for (const c of dados.cors) { const u = ids.get(c.nome + "|" + c.team); if (u) (c as { u?: string }).u = u; }
+    }
     if (permissoes["equipe-desempenho"] !== true) delete dados.cm; // comissões por venda: só para quem vê o Desempenho
     const emDados = await momentoDados();
     const html = comFaixaDev(aplicarOrdenarTabelas(aplicarAtualizar(aplicarProntos(aplicarMenuCelular(aplicarUx(comAjusteCelular(
