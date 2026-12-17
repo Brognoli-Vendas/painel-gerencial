@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
 
-type R = { ok: boolean; erro?: string | null; nome?: string; plantao?: string; status?: string; posicao?: number | null; total?: number | null; modo?: string; resultado?: string };
+type R = { ok: boolean; erro?: string | null; nome?: string; equipe?: string; vertical?: string | null; roleta?: string | null; plantao?: string; status?: string; posicao?: number | null; total?: number | null; modo?: string; resultado?: string };
 
 const ERROS: Record<string, string> = {
   usuario_nao_encontrado: "Não encontramos esse ID no Bitrix. Confira o número e tente de novo.",
   usuario_inativo: "Esse usuário está inativo no Bitrix. Procure o gerente.",
-  nao_pertence_equipe: "Esse ID não pertence a esta equipe. Use o QR da sua agência.",
+  nao_pertence_equipe: "A equipe desse ID no Bitrix não é desta agência. Use o QR da agência da sua equipe.",
+  equipe_nao_configurada: "A roleta da sua equipe ainda não está ligada ao check-in. Avise o gerente.",
   fora_do_horario: "Fora do horário de plantão. O check-in abre 30 minutos antes de cada plantão.",
   roleta_nao_encontrada: "Não encontramos a roleta deste plantão. Avise o gerente.",
   falha_bitrix: "Não foi possível gravar no Bitrix agora. Tente de novo em instantes.",
@@ -17,7 +18,7 @@ const ERROS: Record<string, string> = {
   termos: "É preciso aceitar os termos para fazer o check-in.",
 };
 
-export function Form({ token, equipe, termos }: { token: string; equipe: string; termos: string }) {
+export function Form({ token, agencia, termos }: { token: string; agencia: string; termos: string }) {
   const [id, setId] = useState("");
   const [passo, setPasso] = useState<"id" | "conf" | "fim">("id");
   const [r, setR] = useState<R | null>(null);
@@ -72,7 +73,7 @@ export function Form({ token, equipe, termos }: { token: string; equipe: string;
   const naFila = r?.status === "na_fila";
   return (
     <section className="ck-card">
-      <p className="ck-eq">{equipe}</p>
+      <p className="ck-eq">Agência {agencia}</p>
       {passo === "id" && (
         <form onSubmit={continuar}>
           <h1>Check-in do plantão</h1>
@@ -84,6 +85,11 @@ export function Form({ token, equipe, termos }: { token: string; equipe: string;
       {passo === "conf" && r && (
         <div>
           <h1>{r.nome}</h1>
+          <div className="ck-det">
+            {r.equipe && <div><span>Equipe</span><b>{r.equipe}</b></div>}
+            {r.vertical && <div><span>Vertical</span><b>{r.vertical}</b></div>}
+            {r.roleta && <div><span>Roleta</span><b>{r.roleta}</b></div>}
+          </div>
           <p className="ck-nota">ID {id}. Não é você? <button className="ck-lk" onClick={() => { setPasso("id"); setMsg(""); }}>Trocar o ID</button></p>
           {naFila ? (
             <>
@@ -103,7 +109,7 @@ export function Form({ token, equipe, termos }: { token: string; equipe: string;
       {passo === "fim" && r && (
         <div>
           <h1>{r.resultado?.startsWith("saida") ? "Check-out feito" : r.resultado?.startsWith("ja_estava") ? "Você já estava na fila" : "Check-in feito"}</h1>
-          <p className="ck-nota">{r.nome}</p>
+          <p className="ck-nota">{r.nome}{r.roleta ? ` · ${r.roleta}` : ""}</p>
           {r.status === "na_fila" && <p className="ck-status on">Posição na fila: {r.posicao}º de {r.total}</p>}
           {r.modo === "sombra" && <p className="ck-aviso">Fase de testes: o registro ficou só no painel e a roleta real não foi alterada.</p>}
           <button className="ck-btn ghost" onClick={() => { setPasso("id"); setR(null); }}>Voltar</button>

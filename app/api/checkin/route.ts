@@ -1,4 +1,4 @@
-import { equipePorToken, chamarN8n, hashIp, registrar } from "@/lib/checkin";
+import { agenciaPorToken, chamarN8n, hashIp, registrar } from "@/lib/checkin";
 import { rpcSegredo } from "@/lib/rpc-segredo";
 
 export const dynamic = "force-dynamic";
@@ -7,7 +7,7 @@ export const maxDuration = 40;
 const json = (corpo: unknown, status = 200) =>
   new Response(JSON.stringify(corpo), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
-/** Check-in e check-out do corretor pelo QR fixo da equipe. Rota pública: a proteção é o código do QR, o ID do Bitrix validado no n8n, o horário do plantão e o limite de tentativas. */
+/** Check-in e check-out do corretor pelo QR fixo da agência. Rota pública: a proteção é o código do QR, o ID do Bitrix validado no n8n, o horário do plantão e o limite de tentativas. */
 export async function POST(req: Request) {
   let b: { token?: string; user?: string; acao?: string; termos?: boolean };
   try {
@@ -25,20 +25,20 @@ export async function POST(req: Request) {
   const n = await rpcSegredo<number>("checkin_tentativas", { p_ip_hash: ipHash });
   if (typeof n === "number" && n >= 40) return json({ ok: false, erro: "muitas_tentativas" }, 429);
 
-  const eq = await equipePorToken(token);
-  if (!eq || !eq.ativo) return json({ ok: false, erro: "qr_invalido" }, 404);
-  if (eq.pausado) return json({ ok: false, erro: "pausado" }, 423);
+  const ag = await agenciaPorToken(token);
+  if (!ag || !ag.ativo) return json({ ok: false, erro: "qr_invalido" }, 404);
+  if (ag.pausado) return json({ ok: false, erro: "pausado" }, 423);
   if (acao === "entrada" && b.termos !== true) return json({ ok: false, erro: "termos" }, 400);
 
-  const r = await chamarN8n({ equipe: eq.codigo, acao, user });
+  const r = await chamarN8n({ agencia: ag.codigo, acao, user });
   if (!r) {
-    await registrar({ equipe: eq.codigo, user, acao, resultado: "indisponivel", ip_hash: ipHash });
+    await registrar({ equipe: "-", agencia: ag.codigo, user, acao, resultado: "indisponivel", ip_hash: ipHash });
     return json({ ok: false, erro: "indisponivel" }, 502);
   }
   await registrar({
-    equipe: eq.codigo, user, nome: r.nome, plantao: r.plantao, acao,
+    equipe: r.equipe || "-", agencia: ag.codigo, user, nome: r.nome, plantao: r.plantao, acao,
     resultado: r.ok ? r.resultado : r.erro ?? "erro", posicao: r.posicao ?? null, modo: r.modo,
-    termos: acao === "entrada" ? eq.termos_versao : undefined, ip_hash: ipHash,
+    termos: acao === "entrada" ? ag.termos_versao : undefined, ip_hash: ipHash,
   });
-  return json({ ok: r.ok, erro: r.erro ?? null, nome: r.ok ? r.nome : undefined, plantao: r.plantao, status: r.status, posicao: r.posicao, total: r.total, modo: r.modo, resultado: r.resultado });
+  return json({ ok: r.ok, erro: r.erro ?? null, nome: r.ok ? r.nome : undefined, equipe: r.ok ? r.equipe : undefined, vertical: r.ok ? r.vertical : undefined, roleta: r.ok ? r.roleta : undefined, plantao: r.plantao, status: r.status, posicao: r.posicao, total: r.total, modo: r.modo, resultado: r.resultado });
 }

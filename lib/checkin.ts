@@ -4,10 +4,9 @@ import { rpcSegredo } from "@/lib/rpc-segredo";
 import { EQUIPES_CADASTRO } from "@/lib/equipes-codigos";
 import type { Perfil } from "@/lib/permissions";
 
-export type EquipeCheckin = {
+export type AgenciaCheckin = {
   codigo: string;
   nome: string;
-  vert: "Terceiros" | "Lançamentos";
   ativo: boolean;
   modo: string;
   pausado: boolean;
@@ -20,6 +19,9 @@ export type RespostaN8n = {
   erro?: string | null;
   modo?: string;
   equipe?: string;
+  vertical?: string | null;
+  roleta?: string | null;
+  agencia?: string | null;
   nome?: string;
   acao?: string;
   plantao?: string;
@@ -36,9 +38,10 @@ const URL_N8N = process.env.CHECKIN_N8N_URL || "https://n8n.brognoli.com.br/webh
 /** Equipes que têm roleta ligada ao check-in (as demais ficam de fora até serem mapeadas). */
 export const EQUIPES_COM_ROLETA = ["CET1", "CET2", "COT1", "INT2", "COT3", "CMT3", "TRT1", "INL1", "CML1", "CEL1", "ESL1", "KOL1"];
 
-export async function equipePorToken(token: string): Promise<EquipeCheckin | null> {
+/** Cada QR é de uma agência; a equipe, a vertical e a roleta do corretor vêm do Bitrix, no n8n. */
+export async function agenciaPorToken(token: string): Promise<AgenciaCheckin | null> {
   if (!/^[a-f0-9]{24}$/.test(token)) return null;
-  const r = await rpcSegredo<EquipeCheckin[]>("checkin_equipe_por_token", { p_token: token });
+  const r = await rpcSegredo<AgenciaCheckin[]>("checkin_agencia_por_token", { p_token: token });
   return r && r[0] ? r[0] : null;
 }
 
@@ -54,7 +57,7 @@ async function segredoGateway(): Promise<string | null> {
 }
 
 /** Fala com o fluxo do n8n, que lê e grava as listas de roleta no Bitrix. Devolve null se o fluxo não responder. */
-export async function chamarN8n(corpo: { equipe: string; acao: "consultar" | "entrada" | "saida" | "fila"; user?: string }): Promise<RespostaN8n | null> {
+export async function chamarN8n(corpo: { equipe?: string; agencia?: string; acao: "consultar" | "entrada" | "saida" | "fila"; user?: string }): Promise<RespostaN8n | null> {
   const segredo = await segredoGateway();
   if (!segredo) return null;
   try {
@@ -77,7 +80,7 @@ export function hashIp(ip: string): string {
   return createHash("sha256").update(ip + (process.env.SNAPSHOT_SEGREDO ?? "")).digest("hex").slice(0, 24);
 }
 
-export async function registrar(d: { equipe: string; user?: string; nome?: string; plantao?: string; acao: string; resultado?: string; posicao?: number | null; modo?: string; termos?: string; ip_hash?: string }) {
+export async function registrar(d: { equipe: string; agencia?: string; user?: string; nome?: string; plantao?: string; acao: string; resultado?: string; posicao?: number | null; modo?: string; termos?: string; ip_hash?: string }) {
   await rpcSegredo("checkin_registrar", { p_dado: d });
 }
 
