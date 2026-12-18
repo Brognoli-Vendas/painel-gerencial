@@ -103,3 +103,28 @@ const TROCAS: [string, string][] = [
     '<div class="sechead"><h2 class="sec">Link de check-in da agência</h2><p class="note">ID do Bitrix e aceite dos termos</p></div>\'+__opLink(e)+\'',
   ],
 ];
+
+/** Depois de aplicarSessao: o Início também conta a roleta compartilhada para o gerente de qualquer das equipes. */
+const TROCAS_DEPOIS: [string, string][] = [
+  ["_p.teams.indexOf(r.team)>-1&&r.pl===H()", "r.teams.some(function(x){return _p.teams.indexOf(x)>-1})&&r.pl===H()"],
+];
+
+export function aplicarOperacaoDepois(html: string): string {
+  let s = html;
+  for (const [de, para] of TROCAS_DEPOIS) {
+    if (s.split(de).length - 1 !== 1) throw new Error("ponto de troca de Operação (início) não encontrado");
+    s = s.split(de).join(para);
+  }
+  return s;
+}
+
+const CSS = '<style>[data-ra="up"],[data-ra="dn"],[data-ra="lead"]{display:none!important}</style>';
+
+export function aplicarOperacao(html: string): string {
+  let s = html;
+  for (const [de, para] of TROCAS) {
+    if (s.split(de).length - 1 !== 1) throw new Error("ponto de troca de Operação não encontrado: " + de.slice(0, 40));
+    s = s.split(de).join(para);
+  }
+  return s + CSS;
+}
