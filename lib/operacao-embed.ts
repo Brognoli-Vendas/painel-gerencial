@@ -28,21 +28,22 @@ function __opCarregar(){
     __op.busy=0;__op.t=Date.now();
     if(!j||!j.roletas){__op.erro=1;if(["operacao-roletas","operacao-checkin"].indexOf(i.route)>-1)E();return}
     __op.erro=0;__op.links=j.links||{};
-    var porU={};A.forEach(function(c){if(c.u)porU[String(c.u)]=c});
-    function cid(c){var x=porU[String(c.id)];return x?x.id:c.nome}
+    var porU={},porN={};A.forEach(function(c){if(c.u)porU[String(c.u)]=c;var nk=__opNorm(c.nome);porN[c.team+"|"+nk]=c;if(!porN["|"+nk])porN["|"+nk]=c});
+    function acha(uid,nome,tm){return porU[String(uid)]||(nome?(porN[tm+"|"+__opNorm(nome)]||porN["|"+__opNorm(nome)]):0)}
+    function cid(c,tm){var x=acha(c.id,c.nome,tm);return x?x.id:c.nome}
     __opLimpar();
     j.roletas.forEach(function(r){
       var rid=r.team+"-"+(r.pl==="m"?1:2);if(!i.fila[rid])return;
       var ent={};j.log.forEach(function(l){if(l.team===r.team&&l.t===r.pl&&/entrada/.test(l.acao))ent[String(l.user)]=__opHora(l.ts)});
-      var cors=r.cors.map(function(c){var id=cid(c);i.recv[id]=r.recv[c.id]||0;return{id:id,bid:String(c.id),hora:ent[String(c.id)]||"",pl:r.pl}});
+      var cors=r.cors.map(function(c){var id=cid(c,r.team);i.recv[id]=r.recv[c.id]||0;return{id:id,bid:String(c.id),hora:ent[String(c.id)]||"",pl:r.pl}});
       i.fila[rid]=cors;i.ptr[rid]=(r.pos>cors.length||r.pos<1)?0:r.pos-1;
-      if(r.ult){var uc=r.cors.filter(function(c){return String(c.id)===String(r.ult.id)})[0];i.last[rid]={cor:uc?cid(uc):r.ult.id,txt:"hoje, "+__opHora(r.ult.ts)+" (negócio #"+r.ult.deal+")"}}
+      if(r.ult){var uc=r.cors.filter(function(c){return String(c.id)===String(r.ult.id)})[0];i.last[rid]={cor:uc?cid(uc,r.team):r.ult.id,txt:"hoje, "+__opHora(r.ult.ts)+" (negócio #"+r.ult.deal+")"}}
       ne.filter(function(x){return x.id===rid})[0].teams.forEach(function(tm){var pk=tm+"|"+r.pl;i.pres[pk]=i.pres[pk]||{};
         cors.forEach(function(c){i.pres[pk][c.id]={in:c.hora||"--:--",out:null}})});
     });
     j.log.slice().reverse().forEach(function(l){
       var rid=l.team+"-"+(l.t==="m"?1:2);if(!i.logs[rid])return;
-      var c=porU[String(l.user)],nm=l.nome||("ID "+l.user),man=/^manual/.test(l.acao),ent=/entrada/.test(l.acao);
+      var c=acha(l.user,l.nome,l.eq||l.team),nm=l.nome||("ID "+l.user),man=/^manual/.test(l.acao),ent=/entrada/.test(l.acao);
       i.logs[rid].unshift(__opHora(l.ts)+"|"+(ent?"Check-in":"Check-out")+(man?" manual":"")+" de "+nm+" ("+(l.t==="m"?"Manhã":"Tarde")+")"+(l.teste?" - teste, roleta real não alterada":""));
       var pk=(l.eq||l.team)+"|"+l.t;i.pres[pk]=i.pres[pk]||{};
       if(c){var k=c.id;if(ent)i.pres[pk][k]={in:__opHora(l.ts),out:null};else{var p=i.pres[pk][k]||(i.pres[pk][k]={in:"--:--",out:null});p.out=__opHora(l.ts)}}
