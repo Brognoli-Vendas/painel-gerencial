@@ -28,7 +28,7 @@ function __opCarregar(){
     __op.busy=0;__op.t=Date.now();
     if(!j||!j.roletas){__op.erro=1;if(["operacao-roletas","operacao-checkin"].indexOf(i.route)>-1)E();return}
     __op.erro=0;__op.links=j.links||{};
-    var porU={},porN={};A.forEach(function(c){if(c.u)porU[String(c.u)]=c;var nk=__opNorm(c.nome);porN[c.team+"|"+nk]=c;if(!porN["|"+nk])porN["|"+nk]=c});
+    var porU={},porN={};A.forEach(function(c){if(c.u&&!porU[String(c.u)])porU[String(c.u)]=c;var nk=__opNorm(c.nome),k2=c.team+"|"+nk;if(!porN[k2])porN[k2]=c;if(!porN["|"+nk])porN["|"+nk]=c});
     function acha(uid,nome,tm){return porU[String(uid)]||(nome?(porN[tm+"|"+__opNorm(nome)]||porN["|"+__opNorm(nome)]):0)}
     function cid(c,tm){var x=acha(c.id,c.nome,tm);return x?x.id:c.nome}
     __opLimpar();
