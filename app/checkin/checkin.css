@@ -1,0 +1,18 @@
+.ck{min-height:100dvh;background:#F4F4F1;color:#262626;font-family:"Albert Sans Variable","Albert Sans",system-ui,sans-serif;padding:0 16px 40px}
+.ck-top{max-width:440px;margin:0 auto;padding:22px 0 14px}.ck-logo{height:28px;width:80px;color:#262626}
+.ck-card{max-width:440px;margin:0 auto;background:#fff;border:1px solid #E4E4DF;border-radius:12px;padding:22px}
+.ck-card h1{font-size:24px;line-height:1.2;font-weight:600;letter-spacing:-.02em;margin:0 0 12px}
+.ck-eq{font-size:13px;color:#6B6B68;margin:0 0 6px}
+.ck-card label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px;color:#3B3B3B}
+.ck-card input[type=text],.ck-card input:not([type]){width:100%;height:52px;font:inherit;font-size:22px;letter-spacing:.04em;border:1px solid #BDBDB8;border-radius:8px;padding:0 14px;background:#fff;color:#262626}
+.ck-card input:focus-visible,.ck-btn:focus-visible,.ck-lk:focus-visible{outline:3px solid #FDC10C;outline-offset:2px}
+.ck-btn{display:block;width:100%;margin-top:18px;min-height:52px;border:0;border-radius:8px;background:#FDC10C;color:#262626;font:inherit;font-size:17px;font-weight:600;cursor:pointer}
+.ck-btn[disabled]{opacity:.45;cursor:default}.ck-btn.out{background:#262626;color:#fff}.ck-btn.ghost{background:#fff;border:1px solid #BDBDB8}
+.ck-nota{font-size:14px;color:#6B6B68;margin:4px 0 0}
+.ck-status{margin:16px 0 0;padding:12px 14px;border-radius:8px;background:#F4F4F1;font-size:15px;color:#3B3B3B}.ck-status.on{background:#FFF4CC;color:#262626;font-weight:600}
+.ck-lk{background:none;border:0;padding:0;font:inherit;color:#262626;text-decoration:underline;cursor:pointer}
+.ck-aceite{display:flex!important;gap:10px;align-items:flex-start;font-weight:400!important;font-size:15px!important}.ck-aceite input{width:22px;height:22px;margin-top:1px;flex:none}
+.ck-termos{font-size:13px;line-height:1.5;color:#3B3B3B;background:#F4F4F1;border-radius:8px;padding:12px;margin:8px 0 0}
+.ck-erro{margin:14px 0 0;padding:12px 14px;border-radius:8px;background:#FBE9E7;color:#8A2A1B;font-size:15px}
+.ck-aviso{margin:14px 0 0;padding:12px 14px;border-radius:8px;background:#FFF4CC;font-size:14px;color:#3B3B3B}
+.ck-det{margin:14px 0 0;border:1px solid #E4E4DF;border-radius:8px;font-size:14px}.ck-det div{display:flex;justify-content:space-between;gap:12px;padding:9px 12px;border-top:1px solid #E4E4DF}.ck-det div:first-child{border-top:0}.ck-det span{color:#6B6B68}.ck-det b{font-weight:600;text-align:right}
