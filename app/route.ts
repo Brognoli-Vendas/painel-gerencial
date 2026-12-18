@@ -63,7 +63,7 @@ export async function GET(req: Request) {
     const dados = restringirDados(await comVendasTemporarias(dadosBase, perfil, temporariasP), permissoes);
     if (permissoes["operacao-roletas"] || permissoes["operacao-checkin"]) {
       const ids = await idsBitrix(); // ID do Bitrix de cada corretor, para o check-in manual e para casar a fila das roletas
-      for (const c of dados.cors) { const u = ids.get(c.nome + "|" + c.team); if (u) (c as { u?: string }).u = u; }
+      for (const c of dados.cors) { const u = ids.get(c.nome + "|" + c.team); if (u && !c.ina) (c as { u?: string }).u = u; } // só o cadastro de hoje (equipe do perfil/organograma); o que nasce de venda não recebe ID
     }
     if (permissoes["equipe-desempenho"] !== true) delete dados.cm; // comissões por venda: só para quem vê o Desempenho
     const emDados = await momentoDados();
