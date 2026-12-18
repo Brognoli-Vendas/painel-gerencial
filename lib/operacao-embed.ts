@@ -74,3 +74,56 @@ document.addEventListener("click",function(e){var b=e.target.closest("[data-opli
 setInterval(function(){if(!i.login&&["operacao-roletas","operacao-checkin","inicio"].indexOf(i.route)>-1)__opGarantir()},30000);
 __opLimpar();__opCarregar();
 `;
+
+const TROCAS: [string, string][] = [
+  // 1) o bloco entra depois do estado simulado e antes de De(); ne já existe e é refeito só com as equipes que têm roleta
+  ["function De(e){var a=i.fila[e],t=a.length,s=t?i.ptr[e]%t:0;", BLOCO + "function De(e){var a=i.fila[e],t=a.length,s=t?i.ptr[e]%t:0;"],
+  // 2) as duas telas deixam de ser exemplo e pedem os dados reais ao abrir
+  ['function He(){var e=i.rpl==="auto"?H():i.rpl,', 'function He(){__opGarantir();var e=i.rpl==="auto"?H():i.rpl,'],
+  ['function Ue(){i.pl=H();', 'function Ue(){__opGarantir();i.pl=H();'],
+  ['G("Roletas","Cada roleta de cada plantão tem fila e registro próprios",!0)', 'G("Roletas","Cada roleta de cada plantão tem fila e registro próprios",!1)'],
+  ['+"). O plantão muda sozinho: manhã até 13h, tarde a partir das 13h.",!0)+U("operacao-checkin")', '+"). O plantão muda sozinho: manhã até 13h, tarde a partir das 13h.",!1)+U("operacao-checkin")'],
+  // 3) horário de check-in quando o registro do dia não o traz
+  ['> check-in às \'+c.hora+\'</span>', '> \'+(c.hora?"check-in às "+c.hora:"na fila")+\'</span>'],
+  // 4) check-in e check-out manuais vão para o n8n (sem simulação)
+  ["function Ge(e,a,t,s,n){", "function Ge(e,a,t,s,n){return __opManual(\"entrada\",e,t,s);"],
+  ["function ha(e,a,t,s,n){", "function ha(e,a,t,s,n){return __opManual(\"saida\",e,t,s);"],
+  // 5) ações da roleta: incluir e remover são reais; reordenar e simular lead saem
+  ['g=Number(t.i);if(t.ra==="lead"){', 'g=Number(t.i);if(__opRA(t))return E();if(t.ra==="lead"){'],
+  // 5b) a roleta é da agência e da vertical: equipes que dividem a roleta enxergam a mesma fila
+  ["function ye(e,a){return e+\"-\"", "function ye(e,a){return ((__opG&&__opG[e])||e)+\"-\""],
+  ['function Qa(e){return ne.filter(function(a){return a.team===e})}', 'function Qa(e){return ne.filter(function(a){return a.teams.indexOf(e)>-1})}'],
+  ['a=ne.filter(function(d){return S().teams.indexOf(d.team)>-1&&(i.vert==="todas"||d.vert===i.vert)&&(i.eq==="todas"||d.team===i.eq)&&', 'a=ne.filter(function(d){return d.teams.some(function(x){return S().teams.indexOf(x)>-1})&&(i.vert==="todas"||d.vert===i.vert)&&(i.eq==="todas"||d.teams.indexOf(i.eq)>-1)&&'],
+  ['l=ne.filter(function(c){return c.team===e}).map(function(c){return c.id})', 'l=ne.filter(function(c){return c.teams.indexOf(e)>-1}).map(function(c){return c.id})'],
+  ['return a.some(function(L){return L.id===y.team})&&y.pl===H()', 'return a.some(function(L){return y.teams.indexOf(L.id)>-1})&&y.pl===H()'],
+  // 6) no lugar do QR simulado, o link da agência para o corretor
+  [
+    '<div class="sechead"><h2 class="sec">QR code da equipe</h2><p class="note" id="qrt">Renova em 60 s</p></div><div class="qr">\'+Le(i.qr+e.length+(a==="t"?7:0))+\'<div><p>O corretor aponta a câmera, aceita os termos de uso na primeira vez e entra na fila pela ordem de chegada. Para sair, lê o código de novo e faz o check-out.</p><div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-qscan="in">Simular check-in</button><button class="btn ghost sm" data-qscan="out">Simular check-out</button><button class="btn ghost sm" data-qr>Gerar novo código</button></div></div></div>',
+    '<div class="sechead"><h2 class="sec">Link de check-in da agência</h2><p class="note">ID do Bitrix e aceite dos termos</p></div>\'+__opLink(e)+\'',
+  ],
+];
+
+/** Depois de aplicarSessao: o Início também conta a roleta compartilhada para o gerente de qualquer das equipes. */
+const TROCAS_DEPOIS: [string, string][] = [
+  ["_p.teams.indexOf(r.team)>-1&&r.pl===H()", "r.teams.some(function(x){return _p.teams.indexOf(x)>-1})&&r.pl===H()"],
+];
+
+export function aplicarOperacaoDepois(html: string): string {
+  let s = html;
+  for (const [de, para] of TROCAS_DEPOIS) {
+    if (s.split(de).length - 1 !== 1) throw new Error("ponto de troca de Operação (início) não encontrado");
+    s = s.split(de).join(para);
+  }
+  return s;
+}
+
+const CSS = '<style>[data-ra="up"],[data-ra="dn"],[data-ra="lead"]{display:none!important}</style>';
+
+export function aplicarOperacao(html: string): string {
+  let s = html;
+  for (const [de, para] of TROCAS) {
+    if (s.split(de).length - 1 !== 1) throw new Error("ponto de troca de Operação não encontrado: " + de.slice(0, 40));
+    s = s.split(de).join(para);
+  }
+  return s + CSS;
+}
