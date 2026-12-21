@@ -12,6 +12,7 @@ import { aplicarPermissoes, restringirDados } from "@/lib/permissoes-cliente";
 import { comAjusteCelular } from "@/lib/mobile-css";
 import { aplicarUx } from "@/lib/trocas-ux";
 import { aplicarMenuCelular } from "@/lib/mobile-nav";
+import { aplicarMenuLateral } from "@/lib/menu-lateral";
 import { marcarAbertura } from "@/lib/acesso";
 import { aplicarRegistroTelas } from "@/lib/acesso-cliente";
 import { aplicarProntos } from "@/lib/prontos";
@@ -42,7 +43,7 @@ function comFaixaDev(html: string): string {
   const fim = "</body></html>";
   if (!html.endsWith(fim)) throw new Error("fim da página não encontrado");
   const faixa =
-    '<div style="position:fixed;left:0;right:0;bottom:0;z-index:2000;background:#FDC10C;color:#3B3B3B;font:600 12px Albert Sans,sans-serif;text-align:center;padding:4px 8px;pointer-events:none">AMBIENTE DE DESENVOLVIMENTO — não é a versão em uso</div>';
+    '<style>@media(min-width:901px){.faixa-dev{left:264px!important}}</style><div class="faixa-dev" style="position:fixed;left:0;right:0;bottom:0;z-index:2000;background:#FDC10C;color:#3B3B3B;font:600 12px Albert Sans,sans-serif;text-align:center;padding:4px 8px;pointer-events:none">AMBIENTE DE DESENVOLVIMENTO — não é a versão em uso</div>';
   return html.replace("<title>Gestão Brognoli</title>", "<title>[DEV] Gestão Brognoli</title>").slice(0, -fim.length) + faixa + fim;
 }
 
@@ -67,7 +68,7 @@ export async function GET(req: Request) {
     }
     if (permissoes["equipe-desempenho"] !== true) delete dados.cm; // comissões por venda: só para quem vê o Desempenho
     const emDados = await momentoDados();
-    const html = comFaixaDev(aplicarOrdenarTabelas(aplicarAtualizar(aplicarProntos(aplicarMenuCelular(aplicarUx(comAjusteCelular(
+    const html = comFaixaDev(aplicarOrdenarTabelas(aplicarAtualizar(aplicarProntos(aplicarMenuLateral(aplicarMenuCelular(aplicarUx(comAjusteCelular(
       aplicarRegistroTelas(
         comAba(
           aplicarModeloColunas(aplicarExportarCsv(aplicarEquipeAtivas(aplicarPermissaoPauta(aplicarEquipePauta(aplicarEquipeExtras(aplicarDetalhesVendas(aplicarInicio(
@@ -78,7 +79,7 @@ export async function GET(req: Request) {
           ))))))), modeloDe(permissoes)),
         ),
       ),
-    )))), emDados)));
+    ))))), emDados)));
     return new Response(html, {
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store" },
     });
