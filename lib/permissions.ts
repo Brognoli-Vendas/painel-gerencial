@@ -10,7 +10,7 @@ export type Vertical = "terceiros" | "lancamentos" | "todas";
 export type Tela = {
   id: string;
   rotulo: string;
-  grupo: "Geral" | "BI Comercial" | "Minha Equipe" | "Operação" | "Administração";
+  grupo: "Geral" | "BI Comercial" | "Minha Equipe" | "Operação" | "Planejamento" | "Administração";
   href: string;
 };
 
@@ -23,6 +23,7 @@ export const TELAS: Tela[] = [
   { id: "equipe-reativacao", rotulo: "Reativação de leads", grupo: "Minha Equipe", href: "/equipe/reativacao" },
   { id: "operacao-roletas", rotulo: "Roletas", grupo: "Operação", href: "/operacao/roletas" },
   { id: "operacao-checkin", rotulo: "Check-in e check-out", grupo: "Operação", href: "/operacao/checkin" },
+  { id: "metas-cadastro", rotulo: "Cadastro de metas", grupo: "Planejamento", href: "/metas" },
   { id: "admin-usuarios", rotulo: "Usuários e permissões", grupo: "Administração", href: "/admin/usuarios" },
   { id: "admin-log", rotulo: "Log de acessos", grupo: "Administração", href: "/admin/log" },
 ];
@@ -59,12 +60,14 @@ export function permissoesPadrao(u: Pick<Perfil, "nivel" | "vertical" | "admin">
   p["inicio"] = true;
   if (u.nivel === "diretoria") {
     on("bi-fechamentos", "bi-metas", "equipe-desempenho", "operacao-roletas", "operacao-checkin", "act-fila", "act-csv");
+    // Cadastro de metas: a diretoria vem com acesso; qualquer outra pessoa só se for liberada na tela de usuários.
+    on("metas-cadastro");
   }
   if (u.nivel === "gerente") {
     on("equipe-desempenho", "operacao-roletas", "operacao-checkin", "act-fila", "act-manual", "act-csv");
   }
   if (u.nivel === "assistente") on("operacao-roletas", "operacao-checkin", "act-fila", "act-manual");
-  if (u.admin) on("admin-usuarios", "admin-log");
+  if (u.admin) on("admin-usuarios", "admin-log", "metas-cadastro");
   return p;
 }
 
@@ -81,8 +84,11 @@ export function permissoesEfetivas(
   if (!perfil.admin) {
     p["admin-usuarios"] = false;
     p["admin-log"] = false;
+  } else {
+    // Administração sempre pode cadastrar metas (o banco também decide assim).
+    p["metas-cadastro"] = true;
   }
   return p;
 }
 
-export const GRUPOS_MENU: Tela["grupo"][] = ["Geral", "BI Comercial", "Minha Equipe", "Operação", "Administração"];
+export const GRUPOS_MENU: Tela["grupo"][] = ["Geral", "BI Comercial", "Minha Equipe", "Operação", "Planejamento", "Administração"];
