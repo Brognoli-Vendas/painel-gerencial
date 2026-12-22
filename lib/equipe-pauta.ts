@@ -15,7 +15,7 @@ function pautaM(c,PD,LB){
   return{n:x[1],sp:x[2],cad:x[3],p60:x[4],mx:x[5],cod:x[6],ult:x[7],vs:x[8],vn:x[9],e30:x[10],lr:lb.r,lc:lb.c,lv:lb.v}}
 function pautaSoma(a,b){["n","sp","cad","p60","vs","vn","e30","lr","lc","lv"].forEach(function(q){a[q]=(a[q]||0)+(b[q]||0)});
   if((b.mx||0)>(a.mx||0)){a.mx=b.mx;a.cod=b.cod}return a}
-function pautaCod(c){return'<a class="nl" href="https://brognolivendas.bitrix24.com.br/crm/type/1046/details/'+encodeURIComponent(c)+'/" target="_blank" rel="noopener noreferrer" aria-label="Abrir o imóvel '+f(c)+' no Bitrix">'+f(c)+"</a>"}
+function pautaCod(c){if(!/^\d+$/.test(c))return f(c);return'<a class="nl" href="https://brognolivendas.bitrix24.com.br/crm/type/1046/details/'+encodeURIComponent(c)+'/" target="_blank" rel="noopener noreferrer" aria-label="Abrir o imóvel '+f(c)+' no Bitrix">'+f(c)+"</a>"}
 function pautaCsvReg(k,fn){(window.__pcsv||(window.__pcsv={}))[k]=fn}
 function pautaCsvBtn(k){return window.__okAcao&&window.__okAcao("act-csv")?'<div style="display:flex;justify-content:flex-end;margin:8px 0"><button class="btn ghost" data-pcsv="'+k+'">Exportar CSV</button></div>':""}
 function pautaCsvLinhas(h){var tb=document.createElement("tbody");tb.innerHTML=h;return[].map.call(tb.rows,function(tr){return[].map.call(tr.cells,function(td){return(td.textContent||"").replace(/\s+/g," ").trim().replace(/^R\$\s*/,"")})})}
