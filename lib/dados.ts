@@ -149,6 +149,15 @@ const DIA = (c: string) => `date(${c} AT TIME ZONE 'America/Sao_Paulo')`;
 const DIA_VENDA = DIA("created_at");
 const PAUTA = "nekt_trusted.bitrix_spa_1046";
 /**
+ * Data do agenciamento: "Liberado em pauta" do Bitrix; para imóvel vindo do Vista sem essa data, a data em que foi colocado
+ * para venda no Vista (só 2026; o que o Vista tem de anos anteriores continua fora).
+ */
+const PAUTA_AGENCIAMENTOS =
+  `(SELECT p.*, coalesce(p.ufcrm10liberadoempauta, CAST(v.dv AS timestamp)) AS data_agenciamento FROM ${PAUTA} p ` +
+  "LEFT JOIN (SELECT regexp_extract(CAST(referencia AS varchar), '(\\d+)$', 1) AS cod, min(data_assunto_colocado_para_venda) AS dv " +
+  "FROM nekt_service.vistacrm_imoveis_agenciados_historico GROUP BY 1) v " +
+  "ON p.xmlid LIKE 'VISTA_%' AND v.cod = regexp_extract(p.xmlid, '(\\d+)$', 1) AND v.dv >= date '2026-01-01') AS pa";
+/**
  * Carga em lote do Vista para o Bitrix (usuário 5, imóveis criados em 11 a 22/05/2026, movidos em massa para "vendido"
  * em 10 e 12/06/2026 pelo time do Nia). Esses cards não são vendas do período e não contam como agenciamento vendido,
  * salvo os que aparecem como venda efetivada em junho/2026 na tabela de fechamentos (código do imóvel = id do card).
@@ -175,7 +184,7 @@ function mesesLib(): string[] {
   for (let d = new Date(Date.UTC(2025, 9, 1)); d <= fim; d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1))) {
     const n = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
     const f = (x: Date) => x.toISOString().slice(0, 10);
-    r.push(`ufcrm10liberadoempauta >= timestamp '${f(d)} 00:00:00 UTC' AND ufcrm10liberadoempauta < timestamp '${f(n)} 00:00:00 UTC'`);
+    r.push(`data_agenciamento >= timestamp '${f(d)} 00:00:00 UTC' AND data_agenciamento < timestamp '${f(n)} 00:00:00 UTC'`);
   }
   return r;
 }
@@ -266,11 +275,11 @@ async function buscarEquipe(): Promise<Equipe> {
     ),
     Promise.all(mesesLib().map((cond) =>
       nektSql(
-        `SELECT CAST(date(ufcrm10liberadoempauta) AS varchar), CAST(id AS varchar), substr(coalesce(ufcrm10titulo, title), 1, 70), ` +
+        `SELECT CAST(date(data_agenciamento) AS varchar), CAST(id AS varchar), substr(coalesce(ufcrm10titulo, title), 1, 70), ` +
           `trim(concat(coalesce(ufcrm10bairro,''), ', ', coalesce(ufcrm10cidade,''))), CAST(coalesce(ufcrm10valorvenda_2,0) AS varchar), ` +
           `array_join(transform(coalesce(ufcrm10agenciador, ARRAY[]), x -> CAST(x AS varchar)), ','), ` +
-          `coalesce(regexp_extract(trim(ufcrm10equipe), '^[A-Za-z0-9]+'), '') FROM ${PAUTA} ` +
-          `WHERE ufcrm10liberadoempauta >= timestamp '2025-10-01 00:00:00 UTC' AND ${cond} AND coalesce(cardinality(ufcrm10agenciador),0) > 0 ORDER BY 1 DESC LIMIT 1000`,
+          `coalesce(regexp_extract(trim(ufcrm10equipe), '^[A-Za-z0-9]+'), '') FROM ${PAUTA_AGENCIAMENTOS} ` +
+          `WHERE data_agenciamento >= timestamp '2025-10-01 00:00:00 UTC' AND ${cond} AND coalesce(cardinality(ufcrm10agenciador),0) > 0 ORDER BY 1 DESC LIMIT 1000`,
       ),
     )),
     nektSql(
@@ -386,7 +395,8 @@ const RETENTA_MS = 60_000; // depois de uma falha, não insiste na Nekt por 1 mi
 // Chave da cópia no banco. v3: a data da venda passou a ser a de Brasília (antes UTC); a cópia v2 tinha datas em UTC.
 // v4: agenciamentos vendidos sem a carga em lote do Vista. A versão antiga do código segue gravando em v3, sem sobrescrever esta.
 // v5: o cadastro de corretores passou a trazer também os inativos (coluna `active`), para o Desempenho mostrar quem estava ativo em meses anteriores.
-const CHAVE = "bruto-v7";
+// v8: agenciamentos de imóveis vindos do Vista passam a usar a data do Vista (produção segue em v7 até a publicação).
+const CHAVE = "bruto-v8";
 let cache: { em: number; dado: Bruto } | null = null;
 let voo: Promise<Bruto> | null = null;
 let lendo: Promise<{ em: number; dado: Bruto } | null> | null = null;
