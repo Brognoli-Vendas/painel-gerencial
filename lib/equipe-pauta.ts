@@ -15,7 +15,7 @@ function pautaM(c,PD,LB){
   return{n:x[1],sp:x[2],cad:x[3],p60:x[4],mx:x[5],cod:x[6],ult:x[7],vs:x[8],vn:x[9],e30:x[10],lr:lb.r,lc:lb.c,lv:lb.v}}
 function pautaSoma(a,b){["n","sp","cad","p60","vs","vn","e30","lr","lc","lv"].forEach(function(q){a[q]=(a[q]||0)+(b[q]||0)});
   if((b.mx||0)>(a.mx||0)){a.mx=b.mx;a.cod=b.cod}return a}
-function pautaCod(c){return'<a class="nl" href="https://brognolivendas.bitrix24.com.br/crm/type/1046/details/'+encodeURIComponent(c)+'/" target="_blank" rel="noopener noreferrer" aria-label="Abrir o imóvel '+f(c)+' no Bitrix">'+f(c)+"</a>"}
+function pautaCod(c){if(!/^\d+$/.test(c))return f(c);return'<a class="nl" href="https://brognolivendas.bitrix24.com.br/crm/type/1046/details/'+encodeURIComponent(c)+'/" target="_blank" rel="noopener noreferrer" aria-label="Abrir o imóvel '+f(c)+' no Bitrix">'+f(c)+"</a>"}
 function pautaCsvReg(k,fn){(window.__pcsv||(window.__pcsv={}))[k]=fn}
 function pautaCsvBtn(k){return window.__okAcao&&window.__okAcao("act-csv")?'<div style="display:flex;justify-content:flex-end;margin:8px 0"><button class="btn ghost" data-pcsv="'+k+'">Exportar CSV</button></div>':""}
 function pautaCsvLinhas(h){var tb=document.createElement("tbody");tb.innerHTML=h;return[].map.call(tb.rows,function(tr){return[].map.call(tr.cells,function(td){return(td.textContent||"").replace(/\s+/g," ").trim().replace(/^R\$\s*/,"")})})}
@@ -263,7 +263,7 @@ function pautaLibTabela(L,cab,key,gs,defC,linha,vazio,antes){
 function pautaLiberados(e,mine){
   var role=i.lrole||"",h='<div id="pauta-lib" class="sechead" style="margin-top:28px"><h2 class="sec">Imóveis liberados no período</h2><p class="note">'+W[i.per].nome+". Responsável é o primeiro agenciador.</p></div>";
   var L=mine.map(function(l){return{l:l,p:l[5]===e.i?"Responsável":"Co-agenciador"}}).filter(function(y){return!role||(role==="resp"?y.p==="Responsável":y.p==="Co-agenciador")});
-  return h+pautaLibTabela(L,'<th>Liberado em</th><th>Código</th><th>Imóvel</th><th>Bairro e cidade</th><th class="r">Valor de venda</th><th>Papel</th>',"pl",[function(y){return y.l[0]},function(y){return+y.l[1]||0},function(y){return String(y.l[2]||"").trim()},function(y){return String(y.l[3]||"").trim()},function(y){return y.l[4]},function(y){return y.p}],0,function(y){var l=y.l;return'<tr><td class="num">'+negData(l[0])+'</td><td class="num">'+pautaCod(l[1])+"</td><td>"+f(l[2])+"</td><td>"+f(l[3])+'</td><td class="num r">'+P(l[4])+"</td><td>"+y.p+"</td></tr>"},"Nenhum imóvel liberado no período.",6)}
+  return h+pautaLibTabela(L,'<th>Agenciado em</th><th>Código</th><th>Imóvel</th><th>Bairro e cidade</th><th class="r">Valor de venda</th><th>Papel</th>',"pl",[function(y){return y.l[0]},function(y){return+y.l[1]||0},function(y){return String(y.l[2]||"").trim()},function(y){return String(y.l[3]||"").trim()},function(y){return y.l[4]},function(y){return y.p}],0,function(y){var l=y.l;return'<tr><td class="num">'+negData(l[0])+'</td><td class="num">'+pautaCod(l[1])+"</td><td>"+f(l[2])+"</td><td>"+f(l[3])+'</td><td class="num r">'+P(l[4])+"</td><td>"+y.p+"</td></tr>"},"Nenhum imóvel liberado no período.",6)}
 function pautaLiberadosEq(r,PD,setF,idsUF,NM,TNu){
   var role=i.lrole||"",h='<div id="pauta-lib" class="sechead" style="margin-top:28px"><h2 class="sec">Imóveis liberados no período</h2><p class="note">'+W[i.per].nome+". Responsável é o primeiro agenciador.</p></div>",L=[];
   PD.libs.forEach(function(l){
@@ -272,7 +272,7 @@ function pautaLiberadosEq(r,PD,setF,idsUF,NM,TNu){
     if(role==="resp"&&!setF[l[5]])return;
     if(role==="co"&&!co.length)return;
     L.push({l:l,rs:NM[l[5]]||"—",co:(l[6]||[]).map(function(x){return NM[x]}).filter(Boolean).join(", ")||"—",eq:TNu[l[7]]||l[7]||"—"})});
-  return h+pautaLibTabela(L,'<th>Liberado em</th><th>Código</th><th>Imóvel</th><th>Bairro e cidade</th><th class="r">Valor de venda</th><th>Responsável</th><th>Co-agenciadores</th><th>Equipe</th>',"plq",[function(y){return y.l[0]},function(y){return+y.l[1]||0},function(y){return String(y.l[2]||"").trim()},function(y){return String(y.l[3]||"").trim()},function(y){return y.l[4]},function(y){return y.rs},function(y){return y.co},function(y){return y.eq}],0,function(y){var l=y.l;return'<tr><td class="num">'+negData(l[0])+'</td><td class="num">'+pautaCod(l[1])+"</td><td>"+f(l[2])+"</td><td>"+f(l[3])+'</td><td class="num r">'+P(l[4])+"</td><td>"+f(y.rs)+"</td><td>"+f(y.co)+"</td><td>"+f(y.eq)+"</td></tr>"},"Nenhum imóvel liberado no período.",8)}
+  return h+pautaLibTabela(L,'<th>Agenciado em</th><th>Código</th><th>Imóvel</th><th>Bairro e cidade</th><th class="r">Valor de venda</th><th>Responsável</th><th>Co-agenciadores</th><th>Equipe</th>',"plq",[function(y){return y.l[0]},function(y){return+y.l[1]||0},function(y){return String(y.l[2]||"").trim()},function(y){return String(y.l[3]||"").trim()},function(y){return y.l[4]},function(y){return y.rs},function(y){return y.co},function(y){return y.eq}],0,function(y){var l=y.l;return'<tr><td class="num">'+negData(l[0])+'</td><td class="num">'+pautaCod(l[1])+"</td><td>"+f(l[2])+"</td><td>"+f(l[3])+'</td><td class="num r">'+P(l[4])+"</td><td>"+f(y.rs)+"</td><td>"+f(y.co)+"</td><td>"+f(y.eq)+"</td></tr>"},"Nenhum imóvel liberado no período.",8)}
 `;
 
 type Troca = [string, string];
