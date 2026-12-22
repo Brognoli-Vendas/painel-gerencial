@@ -166,6 +166,30 @@ const PAUTA_AGENCIAMENTOS =
   "FROM nekt_service.vistacrm_imoveis_agenciados_historico WHERE data_assunto_colocado_para_venda >= date '2026-01-01' GROUP BY 1) v " +
   "ON v.cod = p.cod_vista WHERE p.ordem = 1) AS pa";
 /**
+ * Agenciamentos de 2026 do histórico do Vista que não têm card no Bitrix, de corretores ativos em 22/12/2026 (o corretor vem
+ * do cadastro do Vista e foi ligado pelo nome ao usuário do Bitrix). Lista fechada: o histórico vai até julho/2026.
+ * Mesmo formato dos liberados: data, identificação, título, bairro, valor, agenciadores, código da equipe.
+ */
+const SEM_CARD: string[][] = [
+  ["2026-01-08", "Vista C158-09958", "Casa Comercial (sem card no Bitrix)", "Centro", "2650000", "16752", ""],
+  ["2026-02-06", "Vista A142-57659", "Casa em Condomínio (sem card no Bitrix)", "Cacupé", "4600000", "16430", ""],
+  ["2026-02-15", "Vista A10-58421", "Apartamentos (sem card no Bitrix)", "Monte Verde", "909000", "161", ""],
+  ["2026-03-10", "Vista C6-58610", "Casa Residencial (sem card no Bitrix)", "Cachoeira Do Bom Jesus", "6500000", "203", ""],
+  ["2026-03-17", "Vista C109-880654", "Casa Residencial (sem card no Bitrix)", "Campeche", "1450000", "14182", ""],
+  ["2026-03-23", "Vista A10-59011", "Studio Residencial (sem card no Bitrix)", "Monte Verde", "709000", "161", ""],
+  ["2026-03-23", "Vista A10-59014", "Studio Residencial (sem card no Bitrix)", "Monte Verde", "710000", "161", ""],
+  ["2026-03-23", "Vista A10-59003", "Loft (sem card no Bitrix)", "Monte Verde", "869000", "161", ""],
+  ["2026-03-23", "Vista A10-59004", "Loft (sem card no Bitrix)", "Monte Verde", "699000", "161", ""],
+  ["2026-03-23", "Vista A10-59009", "Studio Residencial (sem card no Bitrix)", "Monte Verde", "759000", "161", ""],
+  ["2026-03-23", "Vista A10-59006", "Loft (sem card no Bitrix)", "Monte Verde", "709000", "161", ""],
+  ["2026-03-23", "Vista A10-59007", "Studio Residencial (sem card no Bitrix)", "Monte Verde", "680000", "161", ""],
+  ["2026-05-13", "Vista C159-59607", "Casa Residencial (sem card no Bitrix)", "Nossa Senhora Do Rosário", "1060000", "16754", ""],
+  ["2026-05-25", "Vista A5-34895", "Apartamentos (sem card no Bitrix)", "Campinas", "650000", "211", ""],
+  ["2026-05-27", "Vista C54-59747", "Casa em Condomínio (sem card no Bitrix)", "Cacupe", "6580000", "17626", ""],
+  ["2026-06-02", "Vista A34-59833", "Apartamentos (sem card no Bitrix)", "Ingleses do Rio Vermelho", "298000", "16800", ""],
+  ["2026-06-02", "Vista C132-59837", "Casa Residencial (sem card no Bitrix)", "Córrego Grande", "1500000", "17324", ""],
+];
+/**
  * Carga em lote do Vista para o Bitrix (usuário 5, imóveis criados em 11 a 22/05/2026, movidos em massa para "vendido"
  * em 10 e 12/06/2026 pelo time do Nia). Esses cards não são vendas do período e não contam como agenciamento vendido,
  * salvo os que aparecem como venda efetivada em junho/2026 na tabela de fechamentos (código do imóvel = id do card).
@@ -310,6 +334,13 @@ async function buscarEquipe(): Promise<Equipe> {
         `AND tipo_lead IN ${TIPOS} ORDER BY date_diff('minute', coalesce(moved_time, date_modify), now()) DESC LIMIT 500`,
     ),
   ]);
+  // Se o imóvel ganhar card no Bitrix depois, ele passa a contar pelo card e sai da lista fixa.
+  const codigo = (l: string[]) => /(\d+)$/.exec(l[1])?.[1] ?? "";
+  const comCard = await nektSql(
+    `SELECT regexp_extract(xmlid, '(\\d+)$', 1) FROM ${PAUTA} WHERE xmlid LIKE 'VISTA_%' AND regexp_extract(xmlid, '(\\d+)$', 1) IN (${SEM_CARD.map((l) => `'${codigo(l)}'`).join(",")})`,
+  );
+  const jaTemCard = new Set(comCard.linhas.map((l) => l[0]));
+  const semCard = SEM_CARD.filter((l) => !jaTemCard.has(codigo(l)));
   const prop = await propP;
   const pri = await priP;
   const ptlR = await ptlP;
@@ -320,7 +351,7 @@ async function buscarEquipe(): Promise<Equipe> {
   if (prop?.truncado || pri?.truncado) throw new Error("Nekt devolveu resultado parcial (equipe).");
   return {
     neg: neg.linhas, fch: fch.linhas, est: est.linhas, crit: crit.linhas, pauta: pauta.linhas, venda: venda.linhas, pat: pat.linhas,
-    libs: libsMes.flatMap((x) => x.linhas), avend: avend.linhas, aguard: aguard.linhas, prop: prop ? prop.linhas : null, pri: pri ? pri.linhas : null,
+    libs: [...libsMes.flatMap((x) => x.linhas), ...semCard], avend: avend.linhas, aguard: aguard.linhas, prop: prop ? prop.linhas : null, pri: pri ? pri.linhas : null,
     at: atR ? atR.map((r) => [r.u, String(r.k), r.dados]) : null, atDesde: atR?.[0]?.desde ?? null,
     // Parcial (cortado pela Nekt) vale como ausente: a tela usa a busca direta no lugar de mostrar lista incompleta.
     ptl: ptlR && !ptlR.some((r) => r.truncado || r.linhas.length >= 1000) ? ptlR.flatMap((r) => r.linhas) : null,
@@ -412,7 +443,7 @@ const RETENTA_MS = 60_000; // depois de uma falha, não insiste na Nekt por 1 mi
 // v4: agenciamentos vendidos sem a carga em lote do Vista. A versão antiga do código segue gravando em v3, sem sobrescrever esta.
 // v5: o cadastro de corretores passou a trazer também os inativos (coluna `active`), para o Desempenho mostrar quem estava ativo em meses anteriores.
 // v9: agenciamentos de 2026 pela data do Vista ("colocado para venda"), validada em 22/12/2026 (produção segue em v7 até a publicação).
-const CHAVE = "bruto-v9";
+const CHAVE = "bruto-v10";
 let cache: { em: number; dado: Bruto } | null = null;
 let voo: Promise<Bruto> | null = null;
 let lendo: Promise<{ em: number; dado: Bruto } | null> | null = null;
