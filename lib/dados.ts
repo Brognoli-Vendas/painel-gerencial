@@ -149,14 +149,22 @@ const DIA = (c: string) => `date(${c} AT TIME ZONE 'America/Sao_Paulo')`;
 const DIA_VENDA = DIA("created_at");
 const PAUTA = "nekt_trusted.bitrix_spa_1046";
 /**
- * Data do agenciamento: "Liberado em pauta" do Bitrix; para imóvel vindo do Vista sem essa data, a data em que foi colocado
- * para venda no Vista (só 2026; o que o Vista tem de anos anteriores continua fora).
+ * Data do agenciamento (regra validada em 22/12/2026): imóvel com "colocado para venda" em 2026 no histórico do Vista conta
+ * nessa data (a primeira de 2026, mesmo que já tivesse histórico antes ou que hoje esteja perdido); os demais contam no
+ * "Liberado em pauta" do Bitrix. Cards repetidos do mesmo código do Vista contam uma vez só.
  */
+const COD_VISTA = "regexp_extract(t.xmlid, '(\\d+)$', 1)";
+const CHAVE_IMOVEL = `CASE WHEN t.xmlid LIKE 'VISTA_%' THEN ${COD_VISTA} ELSE concat('B', CAST(t.id AS varchar)) END`;
 const PAUTA_AGENCIAMENTOS =
-  `(SELECT p.*, coalesce(p.ufcrm10liberadoempauta, CAST(v.dv AS timestamp)) AS data_agenciamento FROM ${PAUTA} p ` +
+  "(SELECT p.*, coalesce(CAST(v.dv AS timestamp), p.lib_2026, p.ufcrm10liberadoempauta) AS data_agenciamento FROM (" +
+  `SELECT t.*, CASE WHEN t.xmlid LIKE 'VISTA_%' THEN ${COD_VISTA} END AS cod_vista, ` +
+  `min(CASE WHEN year(t.ufcrm10liberadoempauta) = 2026 THEN t.ufcrm10liberadoempauta END) OVER (PARTITION BY ${CHAVE_IMOVEL}) AS lib_2026, ` +
+  `row_number() OVER (PARTITION BY ${CHAVE_IMOVEL} ORDER BY CASE WHEN coalesce(cardinality(t.ufcrm10agenciador),0) > 0 THEN 0 ELSE 1 END, ` +
+  "CASE t.stageid WHEN 'DT1046_20:NEW' THEN 0 WHEN 'DT1046_20:SUCCESS' THEN 1 ELSE 2 END, t.id) AS ordem " +
+  `FROM ${PAUTA} t) p ` +
   "LEFT JOIN (SELECT regexp_extract(CAST(referencia AS varchar), '(\\d+)$', 1) AS cod, min(data_assunto_colocado_para_venda) AS dv " +
-  "FROM nekt_service.vistacrm_imoveis_agenciados_historico GROUP BY 1) v " +
-  "ON p.xmlid LIKE 'VISTA_%' AND v.cod = regexp_extract(p.xmlid, '(\\d+)$', 1) AND v.dv >= date '2026-01-01') AS pa";
+  "FROM nekt_service.vistacrm_imoveis_agenciados_historico WHERE data_assunto_colocado_para_venda >= date '2026-01-01' GROUP BY 1) v " +
+  "ON v.cod = p.cod_vista WHERE p.ordem = 1) AS pa";
 /**
  * Carga em lote do Vista para o Bitrix (usuário 5, imóveis criados em 11 a 22/05/2026, movidos em massa para "vendido"
  * em 10 e 12/06/2026 pelo time do Nia). Esses cards não são vendas do período e não contam como agenciamento vendido,
@@ -403,8 +411,8 @@ const RETENTA_MS = 60_000; // depois de uma falha, não insiste na Nekt por 1 mi
 // Chave da cópia no banco. v3: a data da venda passou a ser a de Brasília (antes UTC); a cópia v2 tinha datas em UTC.
 // v4: agenciamentos vendidos sem a carga em lote do Vista. A versão antiga do código segue gravando em v3, sem sobrescrever esta.
 // v5: o cadastro de corretores passou a trazer também os inativos (coluna `active`), para o Desempenho mostrar quem estava ativo em meses anteriores.
-// v8: agenciamentos de imóveis vindos do Vista passam a usar a data do Vista (produção segue em v7 até a publicação).
-const CHAVE = "bruto-v8";
+// v9: agenciamentos de 2026 pela data do Vista ("colocado para venda"), validada em 22/12/2026 (produção segue em v7 até a publicação).
+const CHAVE = "bruto-v9";
 let cache: { em: number; dado: Bruto } | null = null;
 let voo: Promise<Bruto> | null = null;
 let lendo: Promise<{ em: number; dado: Bruto } | null> | null = null;
