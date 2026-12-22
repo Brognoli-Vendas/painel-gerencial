@@ -228,6 +228,14 @@ async function buscarEquipe(): Promise<Equipe> {
       `WHERE stageid IN ('DT1046_20:UC_ATUQQS','DT1046_20:NEW','DT1046_20:UC_D1I944','DT1046_20:PREPARATION','DT1046_20:CLIENT','DT1046_20:UC_26G54N','DT1046_20:UC_X9U5J0') ` +
       `AND coalesce(cardinality(ufcrm10agenciador),0) > 0 GROUP BY 1,2) GROUP BY 1`,
   ).catch(() => null);
+  // Só usa a data do Vista se o token da Nekt enxergar o histórico; sem acesso, vale apenas o "Liberado em pauta".
+  const fonteAgenciamentos = await nektSql("SELECT referencia FROM nekt_service.vistacrm_imoveis_agenciados_historico LIMIT 1")
+    .then(() => PAUTA_AGENCIAMENTOS)
+    .catch((e) => {
+      if (!String(e).includes("vistacrm_imoveis_agenciados_historico")) throw e;
+      console.warn("Agenciamentos sem a data do Vista: o token da Nekt não enxerga o histórico.");
+      return `(SELECT p.*, p.ufcrm10liberadoempauta AS data_agenciamento FROM ${PAUTA} p) AS pa`;
+    });
   const [neg, fch, est, crit, pauta, venda, pat, libsMes, avend, aguard] = await Promise.all([
     nektSql(
       `WITH b AS (SELECT CAST(assigned_by_id AS varchar) u, ${FUNIL} k, ${balde("date_create")} d, count(*) c FROM nekt_service.fact_deals ` +
@@ -278,7 +286,7 @@ async function buscarEquipe(): Promise<Equipe> {
         `SELECT CAST(date(data_agenciamento) AS varchar), CAST(id AS varchar), substr(coalesce(ufcrm10titulo, title), 1, 70), ` +
           `trim(concat(coalesce(ufcrm10bairro,''), ', ', coalesce(ufcrm10cidade,''))), CAST(coalesce(ufcrm10valorvenda_2,0) AS varchar), ` +
           `array_join(transform(coalesce(ufcrm10agenciador, ARRAY[]), x -> CAST(x AS varchar)), ','), ` +
-          `coalesce(regexp_extract(trim(ufcrm10equipe), '^[A-Za-z0-9]+'), '') FROM ${PAUTA_AGENCIAMENTOS} ` +
+          `coalesce(regexp_extract(trim(ufcrm10equipe), '^[A-Za-z0-9]+'), '') FROM ${fonteAgenciamentos} ` +
           `WHERE data_agenciamento >= timestamp '2025-10-01 00:00:00 UTC' AND ${cond} AND coalesce(cardinality(ufcrm10agenciador),0) > 0 ORDER BY 1 DESC LIMIT 1000`,
       ),
     )),
