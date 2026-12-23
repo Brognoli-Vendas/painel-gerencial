@@ -45,6 +45,11 @@ export async function sorteioDoPlantao(plantao: string): Promise<{ quando: strin
 
 /** Plantão em andamento, com os mesmos horários do fluxo do n8n. */
 export function plantaoAgora(): string | null {
+  // Fora da produção dá para testar fora do horário; o fluxo do n8n só aceita isso no modo de teste.
+  return plantaoPeloHorario() ?? (process.env.VERCEL_ENV === "production" ? null : "Teste");
+}
+
+function plantaoPeloHorario(): string | null {
   const d = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
   const dia = d.getDay();
   const min = d.getHours() * 60 + d.getMinutes();

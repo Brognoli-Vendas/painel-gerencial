@@ -89,7 +89,7 @@ function __opSorteioCard(team){
   else h+='<button class="btn sm" data-sorteio="pedir"'+(inf.plantao?"":" disabled")+">"+(inf.feito?"Sortear de novo":"Sortear fila")+"</button>";
   h+="</div>";
   if(r){
-    h+='<p class="note"><b>'+(r.modo==="real"?"Fila sorteada e enviada":"Simulação: a fila real não foi alterada e nenhum corretor foi avisado")+"</b></p><ol>"+(r.ordem||[]).map(function(c){return "<li>"+f(c.nome)+"</li>"}).join("")+"</ol>";
+    h+='<p class="note"><b>'+(r.modo==="real"?"Fila sorteada e enviada":r.modo==="teste"?"Teste: a fila real não foi alterada e o aviso foi só para o Uriel":"Simulação: a fila real não foi alterada e nenhum corretor foi avisado")+"</b></p><ol>"+(r.ordem||[]).map(function(c){return "<li>"+f(c.nome)+"</li>"}).join("")+"</ol>";
     if(r.gerentes&&r.gerentes.length)h+='<p class="note">Gerentes no comunicado: '+f(r.gerentes.join(", "))+"</p>";
     if(r.sem_whatsapp&&r.sem_whatsapp.length)h+='<p class="note">Sem celular cadastrado no Bitrix: '+f(r.sem_whatsapp.join(", "))+"</p>";
     if(r.sem_email&&r.sem_email.length)h+='<p class="note">Sem e-mail no Bitrix: '+f(r.sem_email.join(", "))+"</p>";
@@ -100,7 +100,7 @@ function __opSortear(){
   var refazer=!!(__opS.info&&__opS.info.feito);__opS.busy=1;__opS.conf=0;__opS.res=null;E();
   fetch("/api/sorteio",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({refazer:refazer})}).then(function(r){return r.json()}).then(function(j){
     __opS.busy=0;__opS.t=0;
-    if(j&&j.ok){__opS.res=j;__opAviso(j.modo==="real"?"Fila sorteada. Os avisos estão sendo enviados.":"Sorteio simulado: nada foi gravado na fila real.",0)}
+    if(j&&j.ok){__opS.res=j;__opAviso(j.modo==="real"?"Fila sorteada. Os avisos estão sendo enviados.":j.modo==="teste"?"Sorteio de teste: enviando o WhatsApp e o e-mail ao Uriel.":"Sorteio simulado: nada foi gravado na fila real.",0)}
     else{var m={sem_permissao:"Você não tem permissão para sortear a fila.",fora_do_horario:"Fora do horário do plantão.",fila_vazia:"Ninguém fez check-in neste plantão ainda.",ja_sorteado:"Este plantão já foi sorteado.",indisponivel:"O serviço de sorteio não respondeu. Confira a fila antes de tentar de novo.",falha_bitrix:"O Bitrix não gravou a ordem. Nada foi enviado."};__opAviso((j&&m[j.erro])||"Não foi possível sortear.",1)}
     __op.t=0;__opCarregar();E();
   }).catch(function(){__opS.busy=0;__opS.t=0;__opAviso("Sem resposta do servidor. Confira a fila antes de tentar de novo.",1);E()});
