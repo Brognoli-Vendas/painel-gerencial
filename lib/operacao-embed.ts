@@ -97,7 +97,7 @@ function __opSorteioCard(team){
   }
   return h;
 }
-var __opLogo='<svg width="34" height="34" viewBox="365.586 241.973 110.61 110.61" aria-hidden="true"><path fill="#FDC10C" d="M426.66 258.43H456.74C458.39 258.43 459.74 259.77 459.74 261.43V291.51H476.2V247.41C476.2 244.4 473.77 241.97 470.76 241.97H426.66Z M415.12 336.12H385.04C383.39 336.12 382.04 334.78 382.04 333.13V303.05H365.59V347.15C365.59 350.15 368.02 352.58 371.02 352.58H415.12Z M365.59 291.51H382.04V268.42C382.04 262.91 386.51 258.43 392.03 258.43H415.12V241.97H385.57C374.53 241.97 365.59 250.92 365.59 261.96Z M476.2 303.05H459.74V326.13C459.74 331.65 455.27 336.12 449.75 336.12H426.66V352.58H456.21C467.25 352.58 476.2 343.63 476.2 332.6Z"/></svg>';
+var __opLogo='<svg width="26" height="26" viewBox="365.586 241.973 110.61 110.61" aria-hidden="true"><path fill="#FDC10C" d="M426.66 258.43H456.74C458.39 258.43 459.74 259.77 459.74 261.43V291.51H476.2V247.41C476.2 244.4 473.77 241.97 470.76 241.97H426.66Z M415.12 336.12H385.04C383.39 336.12 382.04 334.78 382.04 333.13V303.05H365.59V347.15C365.59 350.15 368.02 352.58 371.02 352.58H415.12Z M365.59 291.51H382.04V268.42C382.04 262.91 386.51 258.43 392.03 258.43H415.12V241.97H385.57C374.53 241.97 365.59 250.92 365.59 261.96Z M476.2 303.05H459.74V326.13C459.74 331.65 455.27 336.12 449.75 336.12H426.66V352.58H456.21C467.25 352.58 476.2 343.63 476.2 332.6Z"/></svg>';
 function __opBotao(acao,texto,estilo,off){return '<button type="button" data-sorteio="'+acao+'"'+(off?" disabled":"")+' style="font:700 15px Albert Sans,sans-serif;border-radius:12px;cursor:'+(off?"default":"pointer")+';opacity:'+(off?".55":"1")+';'+estilo+'">'+texto+"</button>"}
 function __opFechar(){var d=document.getElementById("op-sorteio");if(!d)return;d.remove();document.body.style.overflow="";__opS.conf=0;var b=document.querySelector('[data-sorteio="abrir"]');if(b)b.focus()}
 function __opPop(abrir){
@@ -109,26 +109,26 @@ function __opPop(abrir){
   hoje=hoje.charAt(0).toUpperCase()+hoje.slice(1);
   var fila=inf.plantao==="Manhã"?i.fila["CET1-1"]:inf.plantao==="Tarde"?i.fila["CET1-2"]:null,n=fila?fila.length:0;
   var claro="min-height:44px;padding:0 18px;background:transparent;color:#fff;border:1px solid #777";
-  var forte="min-height:64px;padding:0 40px;background:#FDC10C;color:#262626;border:0;font-size:20px";
-  var confirmar='<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">'+__opBotao("ok",inf.feito?"Confirmar novo sorteio e reenviar":"Confirmar sorteio e enviar",forte)+__opBotao("nao","Cancelar",claro+";min-height:64px")+"</div>";
-  var h='<div role="dialog" aria-modal="true" aria-labelledby="op-sorteio-t" style="width:min(1120px,100%);max-height:96vh;overflow:auto;background:#262626;color:#fff;border-radius:20px;font-family:Albert Sans,sans-serif;box-shadow:0 20px 60px #0008">';
-  h+='<div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:20px 28px;border-bottom:1px solid #444">'+__opLogo+'<div style="flex:1 1 220px"><div id="op-sorteio-t" style="font-size:24px;font-weight:700">Plantão do Centro</div><div style="font-size:14px;color:#c9c9c9">'+f(hoje)+" · "+(inf.plantao?f(inf.plantao):"fora do horário de plantão")+(n?" · "+n+(n===1?" presente":" presentes"):"")+"</div></div>";
+  var forte="min-height:44px;padding:0 24px;background:#FDC10C;color:#262626;border:0;font-size:15px";
+  var confirmar='<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">'+__opBotao("ok",inf.feito?"Confirmar novo sorteio e reenviar":"Confirmar sorteio e enviar",forte)+__opBotao("nao","Cancelar",claro+";min-height:44px")+"</div>";
+  var h='<div role="dialog" aria-modal="true" aria-labelledby="op-sorteio-t" style="width:min(880px,100%);max-height:96vh;overflow:auto;background:#262626;color:#fff;border-radius:20px;font-family:Albert Sans,sans-serif;box-shadow:0 20px 60px #0008">';
+  h+='<div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:12px 20px;border-bottom:1px solid #444">'+__opLogo+'<div style="flex:1 1 220px"><div id="op-sorteio-t" style="font-size:18px;font-weight:700">Plantão do Centro</div><div style="font-size:13px;color:#c9c9c9">'+f(hoje)+" · "+(inf.plantao?f(inf.plantao):"fora do horário de plantão")+(n?" · "+n+(n===1?" presente":" presentes"):"")+"</div></div>";
   if(tem&&!__opS.conf&&!__opS.busy)h+=__opBotao("pedir","Sortear de novo",claro,!inf.plantao);
   h+=__opBotao("fechar","Fechar",claro)+"</div>";
-  if(__opS.busy){h+='<div role="status" style="padding:100px 28px;text-align:center;font-size:24px;font-weight:700">Sorteando...</div>'}
+  if(__opS.busy){h+='<div role="status" style="padding:56px 20px;text-align:center;font-size:17px;font-weight:700">Sorteando...</div>'}
   else if(!tem||__opS.conf){
     h+='<div style="display:flex;flex-direction:column;align-items:center;gap:22px;padding:56px 28px;text-align:center">';
-    if(n)h+='<div style="font-size:104px;line-height:1;font-weight:300;color:#FDC10C">'+n+"</div>";
-    h+='<p style="margin:0;max-width:540px;font-size:20px;line-height:1.5">'+(n?(n===1?"corretor fez check-in. ":"corretores fizeram check-in. "):"Entra no sorteio quem já fez check-in neste plantão. ")+"A ordem é sorteada agora e a fila vai por WhatsApp e e-mail.</p>";
+    if(n)h+='<div style="font-size:48px;line-height:1;font-weight:300;color:#FDC10C">'+n+"</div>";
+    h+='<p style="margin:0;max-width:460px;font-size:15px;line-height:1.5">'+(n?(n===1?"corretor fez check-in. ":"corretores fizeram check-in. "):"Entra no sorteio quem já fez check-in neste plantão. ")+"A ordem é sorteada agora e a fila vai por WhatsApp e e-mail.</p>";
     h+=__opS.conf?confirmar:__opBotao("pedir","Sortear e avisar a equipe",forte,!inf.plantao);
     h+="</div>";
   }else{
     var o=u.ordem;
     h+='<div style="display:flex;flex-wrap:wrap;gap:24px;padding:24px 28px;align-items:flex-start">';
-    h+='<div style="flex:1 1 380px;display:flex;flex-direction:column;gap:14px"><div style="background:#FDC10C;color:#262626;border-radius:18px;padding:28px 32px"><div style="font-size:15px;font-weight:700">Primeiro da fila</div><div style="font-size:96px;line-height:1.05;font-weight:800">1º</div><div style="font-size:36px;line-height:1.2;font-weight:700;overflow-wrap:anywhere">'+f(o[0].nome)+"</div></div>";
-    if(o.length>1)h+='<div style="display:flex;flex-wrap:wrap;gap:14px">'+o.slice(1,3).map(function(c,k){return '<div style="flex:1 1 130px;background:#353535;border-radius:14px;padding:16px 20px"><div style="font-size:34px;font-weight:800;color:#FDC10C">'+(k+2)+'º</div><div style="font-size:19px;font-weight:600;overflow-wrap:anywhere">'+f(c.nome)+"</div></div>"}).join("")+"</div>";
+    h+='<div style="flex:1 1 300px;display:flex;flex-direction:column;gap:14px"><div style="background:#FDC10C;color:#262626;border-radius:18px;padding:16px 20px"><div style="font-size:13px;font-weight:700">Primeiro da fila</div><div style="font-size:44px;line-height:1.05;font-weight:800">1º</div><div style="font-size:22px;line-height:1.2;font-weight:700;overflow-wrap:anywhere">'+f(o[0].nome)+"</div></div>";
+    if(o.length>1)h+='<div style="display:flex;flex-wrap:wrap;gap:14px">'+o.slice(1,3).map(function(c,k){return '<div style="flex:1 1 130px;background:#353535;border-radius:14px;padding:10px 14px"><div style="font-size:22px;font-weight:800;color:#FDC10C">'+(k+2)+'º</div><div style="font-size:14px;font-weight:600;overflow-wrap:anywhere">'+f(c.nome)+"</div></div>"}).join("")+"</div>";
     h+="</div>";
-    if(o.length>3)h+='<ol start="4" style="flex:1 1 320px;list-style:none;margin:0;padding:0">'+o.slice(3).map(function(c,k){return '<li style="display:flex;align-items:center;gap:18px;min-height:58px;border-bottom:1px solid #444"><span style="width:52px;font-size:26px;font-weight:300;color:#FDC10C">'+(k+4)+'º</span><span style="font-size:21px;font-weight:600">'+f(c.nome)+"</span></li>"}).join("")+"</ol>";
+    if(o.length>3)h+='<ol start="4" style="flex:1 1 280px;list-style:none;margin:0;padding:0">'+o.slice(3).map(function(c,k){return '<li style="display:flex;align-items:center;gap:12px;min-height:40px;border-bottom:1px solid #444"><span style="width:36px;font-size:17px;font-weight:300;color:#FDC10C">'+(k+4)+'º</span><span style="font-size:15px;font-weight:600">'+f(c.nome)+"</span></li>"}).join("")+"</ol>";
     h+="</div>";
     var pe=[u.quando?"Sorteado às "+u.quando+(u.por?" por "+u.por:""):"Sorteado agora"];
     if(u.modo==="teste")pe.push("teste: a fila real não foi alterada e o aviso foi só para o Uriel");
@@ -137,7 +137,7 @@ function __opPop(abrir){
     if(r&&r.gerentes&&r.gerentes.length)pe.push("gerentes no comunicado: "+r.gerentes.join(", "));
     if(r&&r.sem_whatsapp&&r.sem_whatsapp.length)pe.push("sem celular no Bitrix: "+r.sem_whatsapp.join(", "));
     if(r&&r.sem_email&&r.sem_email.length)pe.push("sem e-mail no Bitrix: "+r.sem_email.join(", "));
-    h+='<div style="padding:16px 28px 22px;border-top:1px solid #444;font-size:14px;color:#c9c9c9">'+f(pe.join(" · "))+"</div>";
+    h+='<div style="padding:12px 20px 14px;border-top:1px solid #444;font-size:12px;color:#c9c9c9">'+f(pe.join(" · "))+"</div>";
   }
   d.innerHTML=h+"</div>";
   var foco=d.querySelector('[data-sorteio="ok"]')||d.querySelector('[data-sorteio="fechar"]');if(foco)foco.focus();
