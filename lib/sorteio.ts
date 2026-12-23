@@ -29,18 +29,32 @@ export function podeSortear(p: Perfil, permissoes: Record<string, boolean | unde
   return equipesVisiveis(p).some((e) => e.codigo === "CET1" || e.codigo === "CET2");
 }
 
-/** Sorteio de verdade já feito hoje neste plantão, se houver. */
-export async function sorteioDoPlantao(plantao: string): Promise<{ quando: string; por: string } | null> {
+export type Sorteio = { quando: string; por: string; modo: string; ordem: { id: string; nome: string }[] };
+
+/** Texto guardado no registro: "id=Nome;id=Nome | por Fulano". */
+export function textoDoSorteio(ordem: { id: string; nome: string }[], por: string) {
+  return ordem.map((c) => c.id + "=" + c.nome.replace(/[;=|]/g, " ")).join(";") + " | por " + por;
+}
+
+/** Sorteios de hoje neste plantão, do mais novo para o mais antigo. Na produção, só os de verdade. */
+export async function sorteiosDoPlantao(plantao: string): Promise<Sorteio[]> {
   const linhas = await rpcSegredo<{ acao: string; plantao: string | null; modo: string | null; resultado: string | null; criado_em: string }[]>(
     "checkin_listar", { p_equipe: EQUIPE_SORTEIO, p_dias: 1 });
   const dia = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const hoje = dia(new Date());
-  const l = (linhas ?? []).find((x) => x.acao === "sorteio" && x.modo === "real" && x.plantao === plantao && dia(new Date(x.criado_em)) === hoje);
-  if (!l) return null;
-  return {
-    quando: new Date(l.criado_em).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }),
-    por: (l.resultado ?? "").split(" | por ")[1] ?? "",
-  };
+  const soReal = process.env.VERCEL_ENV === "production";
+  return (linhas ?? [])
+    .filter((x) => x.acao === "sorteio" && x.plantao === plantao && dia(new Date(x.criado_em)) === hoje && (!soReal || x.modo === "real"))
+    .map((x) => {
+      const [fila = "", por = ""] = (x.resultado ?? "").split(" | por ");
+      const ordem = fila.split(";").map((t) => t.split("=")).filter((t) => t.length === 2).map(([id, nome]) => ({ id, nome }));
+      return {
+        quando: new Date(x.criado_em).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }),
+        por,
+        modo: x.modo ?? "",
+        ordem,
+      };
+    });
 }
 
 /** Plantão em andamento, com os mesmos horários do fluxo do n8n. */

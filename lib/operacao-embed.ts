@@ -88,8 +88,13 @@ function __opSorteioCard(team){
   else if(__opS.conf)h+='<button class="btn sm" data-sorteio="ok">'+(inf.feito?"Confirmar novo sorteio e reenviar":"Confirmar sorteio e enviar")+'</button><button class="btn ghost sm" data-sorteio="nao">Cancelar</button>';
   else h+='<button class="btn sm" data-sorteio="pedir"'+(inf.plantao?"":" disabled")+">"+(inf.feito?"Sortear de novo":"Sortear fila")+"</button>";
   h+="</div>";
+  var u=r?{ordem:r.ordem||[],modo:r.modo,quando:"",por:""}:inf.ultimo;
+  if(u&&u.ordem.length){
+    h+='<div class="sechead"><h2 class="sec">Fila sorteada</h2><p class="note">'+(u.quando?"Às "+f(u.quando)+(u.por?" por "+f(u.por):""):"Agora")+"</p></div>";
+    if(u.modo!=="real")h+='<p class="note">'+(u.modo==="teste"?"Teste: a fila real não foi alterada e o aviso foi só para o Uriel.":"Simulação: a fila real não foi alterada e nenhum corretor foi avisado.")+"</p>";
+    h+='<ul class="list" style="margin-bottom:18px">'+u.ordem.map(function(c,k){return '<li><span class="pos num">'+(k+1)+'</span><span class="grow">'+f(c.nome)+"</span></li>"}).join("")+"</ul>";
+  }
   if(r){
-    h+='<p class="note"><b>'+(r.modo==="real"?"Fila sorteada e enviada":r.modo==="teste"?"Teste: a fila real não foi alterada e o aviso foi só para o Uriel":"Simulação: a fila real não foi alterada e nenhum corretor foi avisado")+"</b></p><ol>"+(r.ordem||[]).map(function(c){return "<li>"+f(c.nome)+"</li>"}).join("")+"</ol>";
     if(r.gerentes&&r.gerentes.length)h+='<p class="note">Gerentes no comunicado: '+f(r.gerentes.join(", "))+"</p>";
     if(r.sem_whatsapp&&r.sem_whatsapp.length)h+='<p class="note">Sem celular cadastrado no Bitrix: '+f(r.sem_whatsapp.join(", "))+"</p>";
     if(r.sem_email&&r.sem_email.length)h+='<p class="note">Sem e-mail no Bitrix: '+f(r.sem_email.join(", "))+"</p>";
