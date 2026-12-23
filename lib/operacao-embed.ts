@@ -72,6 +72,40 @@ function __opRA(t){
 function __opCopiar(u){try{navigator.clipboard.writeText(u).then(function(){__opAviso("Link copiado.",0)},function(){__opAviso(u,0)})}catch(e){__opAviso(u,0)}}
 function __opLink(team){var u=__op.links[team];return u?'<div class="qr"><div style="min-width:0"><p>O corretor abre este link no celular, digita o ID do Bitrix, aceita os termos de uso e faz o check-in. Para sair, abre o mesmo link e faz o check-out. O mesmo link serve para as roletas de Terceiros e de Lançamentos da agência.</p><p class="k" style="margin-top:10px;word-break:break-all;font-size:12px">'+f(u)+'</p><div style="margin-top:14px"><button class="btn sm" data-oplink="'+f(u)+'">Copiar link</button></div></div></div>':'<p class="note">'+(__op.erro?"Não foi possível carregar o link agora.":"Sem link de check-in para esta equipe.")+"</p>"}
 document.addEventListener("click",function(e){var b=e.target.closest("[data-oplink]");if(b)__opCopiar(b.getAttribute("data-oplink"))});
+var __opS={info:null,t:0,busy:0,conf:0,res:null};
+function __opSorteioInfo(){
+  if(__opS.busy||Date.now()-__opS.t<30000)return;__opS.t=Date.now();
+  fetch("/api/sorteio",{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j){__opS.info=j;if(i.route==="operacao-checkin")E()}}).catch(function(){});
+}
+function __opSorteioCard(team){
+  __opSorteioInfo();
+  var inf=__opS.info;if((__opG[team]||team)!=="CET1"||!inf||!inf.pode)return "";
+  var r=__opS.res,h='<div class="sechead"><h2 class="sec">Sorteio da fila do Centro</h2><p class="note">'+(inf.plantao?"Plantão: "+f(inf.plantao):"Fora do horário de plantão")+"</p></div>";
+  h+='<p class="note">Sorteia a ordem de quem já fez check-in e envia a fila por WhatsApp e e-mail a esses corretores e aos gerentes.</p>';
+  if(inf.feito)h+='<p class="note">Já sorteado às '+f(inf.feito.quando)+(inf.feito.por?" por "+f(inf.feito.por):"")+".</p>";
+  h+='<div style="margin:10px 0 18px;display:flex;gap:8px;flex-wrap:wrap">';
+  if(__opS.busy)h+='<button class="btn sm" disabled>Sorteando...</button>';
+  else if(__opS.conf)h+='<button class="btn sm" data-sorteio="ok">'+(inf.feito?"Confirmar novo sorteio e reenviar":"Confirmar sorteio e enviar")+'</button><button class="btn ghost sm" data-sorteio="nao">Cancelar</button>';
+  else h+='<button class="btn sm" data-sorteio="pedir"'+(inf.plantao?"":" disabled")+">"+(inf.feito?"Sortear de novo":"Sortear fila")+"</button>";
+  h+="</div>";
+  if(r){
+    h+='<p class="note"><b>'+(r.modo==="real"?"Fila sorteada e enviada":"Simulação: a fila real não foi alterada e nenhum corretor foi avisado")+"</b></p><ol>"+(r.ordem||[]).map(function(c){return "<li>"+f(c.nome)+"</li>"}).join("")+"</ol>";
+    if(r.gerentes&&r.gerentes.length)h+='<p class="note">Gerentes no comunicado: '+f(r.gerentes.join(", "))+"</p>";
+    if(r.sem_whatsapp&&r.sem_whatsapp.length)h+='<p class="note">Sem celular cadastrado no Bitrix: '+f(r.sem_whatsapp.join(", "))+"</p>";
+    if(r.sem_email&&r.sem_email.length)h+='<p class="note">Sem e-mail no Bitrix: '+f(r.sem_email.join(", "))+"</p>";
+  }
+  return h;
+}
+function __opSortear(){
+  var refazer=!!(__opS.info&&__opS.info.feito);__opS.busy=1;__opS.conf=0;__opS.res=null;E();
+  fetch("/api/sorteio",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({refazer:refazer})}).then(function(r){return r.json()}).then(function(j){
+    __opS.busy=0;__opS.t=0;
+    if(j&&j.ok){__opS.res=j;__opAviso(j.modo==="real"?"Fila sorteada. Os avisos estão sendo enviados.":"Sorteio simulado: nada foi gravado na fila real.",0)}
+    else{var m={sem_permissao:"Você não tem permissão para sortear a fila.",fora_do_horario:"Fora do horário do plantão.",fila_vazia:"Ninguém fez check-in neste plantão ainda.",ja_sorteado:"Este plantão já foi sorteado.",indisponivel:"O serviço de sorteio não respondeu. Confira a fila antes de tentar de novo.",falha_bitrix:"O Bitrix não gravou a ordem. Nada foi enviado."};__opAviso((j&&m[j.erro])||"Não foi possível sortear.",1)}
+    __op.t=0;__opCarregar();E();
+  }).catch(function(){__opS.busy=0;__opS.t=0;__opAviso("Sem resposta do servidor. Confira a fila antes de tentar de novo.",1);E()});
+}
+document.addEventListener("click",function(e){var b=e.target.closest("[data-sorteio]");if(!b)return;var a=b.getAttribute("data-sorteio");if(a==="pedir"){__opS.conf=1;__opS.res=null;E()}else if(a==="nao"){__opS.conf=0;E()}else if(a==="ok")__opSortear()});
 setInterval(function(){if(!i.login&&["operacao-roletas","operacao-checkin","inicio"].indexOf(i.route)>-1)__opGarantir()},30000);
 __opLimpar();__opCarregar();
 `;
@@ -84,6 +118,8 @@ const TROCAS: [string, string][] = [
   ['function Ue(){i.pl=H();', 'function Ue(){__opGarantir();i.pl=H();'],
   ['G("Roletas","Cada roleta de cada plantão tem fila e registro próprios",!0)', 'G("Roletas","Cada roleta de cada plantão tem fila e registro próprios",!1)'],
   ['+"). O plantão muda sozinho: manhã até 13h, tarde a partir das 13h.",!0)+U("operacao-checkin")', '+"). O plantão muda sozinho: manhã até 13h, tarde a partir das 13h.",!1)+U("operacao-checkin")'],
+  // 2b) sorteio da fila do Centro, acima da lista de corretores da tela de Check-in
+  [`return p+='<div class="split"><div><div class="sechead"><h2 class="sec">Corretores da equipe</h2>`, `return p+=__opSorteioCard(e)+'<div class="split"><div><div class="sechead"><h2 class="sec">Corretores da equipe</h2>`],
   // 3) horário de check-in quando o registro do dia não o traz
   ['> check-in às \'+c.hora+\'</span>', '> \'+(c.hora?"check-in às "+c.hora:"na fila")+\'</span>'],
   // 4) check-in e check-out manuais vão para o n8n (sem simulação)
