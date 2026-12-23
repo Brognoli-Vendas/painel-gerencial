@@ -213,7 +213,7 @@ export function MetasView({ regras, publicadoEm, publicadas }: { regras: Regra[]
           <button type="button" className="mt-btn y" disabled={ocupado} onClick={() => setConfirma(true)}>Publicar</button>
         </div>
       </div>
-      <p className="mt-hint top">Estrutura igual à planilha atual (Data, Vertical, Equipe, Meta, SuperMeta). Valores em R$ (VGC). Só administradores e a diretoria veem esta tela.</p>
+      <p className="mt-hint mt-intro">Estrutura igual à planilha atual (Data, Vertical, Equipe, Meta, SuperMeta). Valores em R$ (VGC). Só administradores e a diretoria veem esta tela.</p>
 
       {aviso && <div className={"mt-box " + (aviso.tipo === "ok" ? "ok" : "erro")} role="status"><div>{aviso.texto}</div></div>}
       {confirma && (
