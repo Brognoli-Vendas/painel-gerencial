@@ -85,6 +85,8 @@ function passo(){
     s.firstChild.textContent=resumo(fl);fl.parentNode.insertBefore(s,fl)
   });
   if(!document.querySelector(".fscr")){var x=document.createElement("div");x.className="fscr";x.setAttribute("data-fclose","");b.appendChild(x)}
+  var st=document.querySelector(".head .stabs");
+  if(st&&!st.getAttribute("data-vis")){st.setAttribute("data-vis","1");var on=st.querySelector('[aria-current]');if(on&&on.offsetLeft+on.offsetWidth>st.scrollLeft+st.clientWidth)st.scrollLeft=on.offsetLeft+on.offsetWidth-st.clientWidth}
   var mb=document.querySelector(".mburger");if(mb)mb.setAttribute("aria-expanded",b.classList.contains("mopen")?"true":"false")
 }
 var busy=false;

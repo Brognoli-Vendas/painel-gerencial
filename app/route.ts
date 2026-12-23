@@ -28,6 +28,7 @@ import { aplicarExportarCsv } from "@/lib/exportar-csv";
 import { aquecerNegocios } from "@/lib/negocios";
 import { aplicarAtualizar } from "@/lib/atualizar";
 import { aplicarOrdenarTabelas } from "@/lib/ordenar-tabelas";
+import { aplicarUxTelas } from "@/lib/ux-telas";
 
 /** Nome e ícone da aba: o título do esboço antigo fica depois e é ignorado pelo navegador. */
 const CABECA = '<head><meta charset="utf-8">';
@@ -68,7 +69,7 @@ export async function GET(req: Request) {
     }
     if (permissoes["equipe-desempenho"] !== true) delete dados.cm; // comissões por venda: só para quem vê o Desempenho
     const emDados = await momentoDados();
-    const html = comFaixaDev(aplicarOrdenarTabelas(aplicarAtualizar(aplicarProntos(aplicarMenuLateral(aplicarMenuCelular(aplicarUx(comAjusteCelular(
+    const html = comFaixaDev(aplicarUxTelas(aplicarOrdenarTabelas(aplicarAtualizar(aplicarProntos(aplicarMenuLateral(aplicarMenuCelular(aplicarUx(comAjusteCelular(
       aplicarRegistroTelas(
         comAba(
           aplicarModeloColunas(aplicarExportarCsv(aplicarEquipeAtivas(aplicarPermissaoPauta(aplicarEquipePauta(aplicarEquipeExtras(aplicarDetalhesVendas(aplicarInicio(
@@ -79,7 +80,7 @@ export async function GET(req: Request) {
           ))))))), modeloDe(permissoes)),
         ),
       ),
-    ))))), emDados)));
+    ))))), emDados))));
     return new Response(html, {
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store" },
     });

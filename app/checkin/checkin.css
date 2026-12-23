@@ -16,3 +16,6 @@
 .ck-erro{margin:14px 0 0;padding:12px 14px;border-radius:8px;background:#FBE9E7;color:#8A2A1B;font-size:15px}
 .ck-aviso{margin:14px 0 0;padding:12px 14px;border-radius:8px;background:#FFF4CC;font-size:14px;color:#3B3B3B}
 .ck-det{margin:14px 0 0;border:1px solid #E4E4DF;border-radius:8px;font-size:14px}.ck-det div{display:flex;justify-content:space-between;gap:12px;padding:9px 12px;border-top:1px solid #E4E4DF}.ck-det div:first-child{border-top:0}.ck-det span{color:#6B6B68}.ck-det b{font-weight:600;text-align:right}
+
+/* Ajustes de tamanho de tela (22/12) */
+.ck-nota .ck-lk{padding:11px 6px;margin:-11px -6px}

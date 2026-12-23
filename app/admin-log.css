@@ -8,3 +8,12 @@
 .adm .pager{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
 .adm .barra{display:grid;grid-template-columns:minmax(0,1fr) 70px 32px;gap:8px;align-items:center;padding:5px 0;font-size:13px;color:var(--g900);text-decoration:none}.adm .barra span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.adm .barra i{display:block;height:8px;background:var(--g900);border-radius:2px}.adm .barra b{text-align:right;font-weight:500}.adm .barra:hover span{text-decoration:underline}
 @media(max-width:900px){.adm .logcols{grid-template-columns:minmax(0,1fr)}.adm .logcols>section,.adm .logcols>aside{min-width:0}.adm .logacts{margin-left:0}.adm .logf select{width:100%}.adm .logf .campo{min-width:100%}}
+
+/* Ajustes de tamanho de tela (22/12) */
+.adm .logcols table{min-width:0}
+.adm .logcols th,.adm .logcols td{white-space:normal;padding:8px 10px;text-align:left}
+.adm .logcols td:last-child{overflow-wrap:anywhere}
+.adm .barra{grid-template-columns:minmax(0,1fr) 48px 32px}
+@media(max-width:1040px){.adm .logcols{grid-template-columns:minmax(0,1fr)}.adm .logcols>section,.adm .logcols>aside{min-width:0}.adm .logcols>aside{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}.adm .logcols>aside>.card{margin-top:0!important}}
+@media(min-width:601px) and (max-width:900px){.adm .logf .campo{min-width:0;flex:1 1 200px}.adm .logf select{width:100%}.adm .logf .logacts{flex:1 1 100%}}
+@media(min-width:1280px){.adm .logacts{margin-left:auto}.adm .logf .campo{min-width:150px;flex:0 1 200px}.adm .logf select{width:100%}}

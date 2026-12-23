@@ -40,3 +40,6 @@
   .lg-lado{align-items:start;padding:28px 24px 40px}
 }
 @media (prefers-reduced-motion:reduce){.lg-spin{animation-duration:1.6s}.lg-form input,.lg-form .lg-entrar{transition:none}}
+
+/* Ajustes de tamanho de tela (22/12) */
+@media (max-width:480px){.lg-skyline{width:140px}.lg-marca h2{max-width:11em;padding-right:96px}}
