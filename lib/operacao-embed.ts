@@ -43,6 +43,7 @@ function __opCarregar(){
     });
     j.log.slice().reverse().forEach(function(l){
       var rid=l.team+"-"+(l.t==="m"?1:2);if(!i.logs[rid])return;
+      if(l.acao==="sorteio"){i.logs[rid].unshift(__opHora(l.ts)+"|Sorteio da fila ("+(l.t==="m"?"Manhã":"Tarde")+"): "+(l.ordem||[]).map(function(n,k){return (k+1)+"º "+n}).join(", ")+(l.teste?" - teste":""));return}
       var c=acha(l.user,l.nome,l.eq||l.team),nm=l.nome||("ID "+l.user),man=/^manual/.test(l.acao),ent=/entrada/.test(l.acao);
       i.logs[rid].unshift(__opHora(l.ts)+"|"+(ent?"Check-in":"Check-out")+(man?" manual":"")+" de "+nm+" ("+(l.t==="m"?"Manhã":"Tarde")+")"+(l.teste?" - teste, roleta real não alterada":""));
       var pk=(l.eq||l.team)+"|"+l.t;i.pres[pk]=i.pres[pk]||{};
