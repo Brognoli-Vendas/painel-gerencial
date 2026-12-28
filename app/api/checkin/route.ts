@@ -1,4 +1,4 @@
-import { agenciaPorToken, chamarN8n, hashIp, registrar } from "@/lib/checkin";
+import { agenciaPorToken, chamarN8n, hashIp, plantaoDoDia, registrar } from "@/lib/checkin";
 import { rpcSegredo } from "@/lib/rpc-segredo";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +30,7 @@ export async function POST(req: Request) {
   if (ag.pausado) return json({ ok: false, erro: "pausado" }, 423);
   if (acao === "entrada" && b.termos !== true) return json({ ok: false, erro: "termos" }, 400);
 
-  const r = await chamarN8n({ agencia: ag.codigo, acao, user });
+  const r = await chamarN8n({ agencia: ag.codigo, acao, user, anterior: acao === "entrada" ? await plantaoDoDia(user) : undefined });
   if (!r) {
     await registrar({ equipe: "-", agencia: ag.codigo, user, acao, resultado: "indisponivel", ip_hash: ipHash });
     return json({ ok: false, erro: "indisponivel" }, 502);
