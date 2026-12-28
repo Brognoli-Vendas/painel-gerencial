@@ -57,7 +57,7 @@ async function segredoGateway(): Promise<string | null> {
 }
 
 /** Fala com o fluxo do n8n, que lê e grava as listas de roleta no Bitrix. Devolve null se o fluxo não responder. */
-export async function chamarN8n(corpo: { equipe?: string; agencia?: string; acao: "consultar" | "entrada" | "saida" | "fila"; user?: string }): Promise<RespostaN8n | null> {
+export async function chamarN8n(corpo: { equipe?: string; agencia?: string; acao: "consultar" | "entrada" | "saida" | "fila"; user?: string; anterior?: string }): Promise<RespostaN8n | null> {
   const segredo = await segredoGateway();
   if (!segredo) return null;
   try {
@@ -74,6 +74,15 @@ export async function chamarN8n(corpo: { equipe?: string; agencia?: string; acao
   } catch {
     return null;
   }
+}
+
+/** Plantão da última entrada do corretor hoje. O fluxo usa para devolver à manhã quem sai e volta antes das 13h. */
+export async function plantaoDoDia(user: string): Promise<string | undefined> {
+  const h = await rpcSegredo<{ bitrix_user_id: number | null; plantao: string | null; resultado: string | null; modo: string | null; criado_em: string }[]>("checkin_listar", { p_dias: 1 });
+  const dia = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const hoje = dia(new Date());
+  const ultima = (h ?? []).find((l) => String(l.bitrix_user_id) === user && /^(entrada|ja_estava)/.test(l.resultado ?? "") && l.modo !== "sombra" && dia(new Date(l.criado_em)) === hoje);
+  return ultima?.plantao ?? undefined;
 }
 
 export function hashIp(ip: string): string {

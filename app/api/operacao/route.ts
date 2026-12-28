@@ -1,6 +1,6 @@
 import { exigirSessao } from "@/lib/sessao";
 import { rpcSegredo } from "@/lib/rpc-segredo";
-import { chamarN8n, registrar, equipesVisiveis, type RespostaN8n } from "@/lib/checkin";
+import { chamarN8n, registrar, equipesVisiveis, type RespostaN8n, plantaoDoDia } from "@/lib/checkin";
 import { EQUIPES_CADASTRO } from "@/lib/equipes-codigos";
 import { representante, equipesDaRoleta } from "@/lib/roleta-grupos";
 
@@ -49,18 +49,24 @@ export async function POST(req: Request) {
   const user = String(b.user ?? "").replace(/\D/g, "");
   if (!user || user.length > 8 || (b.op !== "entrada" && b.op !== "saida")) return json({ erro: "dados" }, 400);
   if (!equipesVisiveis(perfil).some((e) => representante(e.codigo) === representante(eq))) return json({ erro: "equipe" }, 403);
-  const r = await chamarN8n({ equipe: eq, acao: b.op, user });
+  const r = await chamarN8n({ equipe: eq, acao: b.op, user, anterior: b.op === "entrada" ? await plantaoDoDia(user) : undefined });
   if (!r) return json({ ok: false, erro: "indisponivel" }, 502);
   await registrar({ equipe: eq, user, nome: r.nome, plantao: r.plantao, acao: "manual_" + b.op, resultado: (r.ok ? r.resultado : r.erro ?? "erro") + " | por " + perfil.nome, posicao: r.posicao ?? null, modo: r.modo, ip_hash: "painel:" + perfil.id });
   return json({ ok: r.ok, erro: r.erro ?? null, nome: r.nome, status: r.status, posicao: r.posicao, total: r.total, modo: r.modo, resultado: r.resultado });
 }
 
-type Linha = { equipe_codigo: string; nome: string | null; bitrix_user_id: number | null; acao: string; resultado: string | null; modo: string | null; criado_em: string };
+type Linha = { equipe_codigo: string; nome: string | null; bitrix_user_id: number | null; acao: string; resultado: string | null; modo: string | null; criado_em: string; plantao: string | null };
 type Leads = { assigned: number; cat: string; n: number; ult: string; deal: number };
 
 const CATS: Record<string, string[]> = { Terceiros: ["3", "4"], "Lançamentos": ["7"] };
-const hSP = (iso: string) => Number(new Date(iso).toLocaleString("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", hour12: false }));
 const diaSP = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+
+/** Plantão do registro: vale o que foi gravado; sem ele, a tarde começa às 12h30, como no fluxo do check-in. */
+function turnoDe(l: Linha): "m" | "t" {
+  if (l.plantao) return l.plantao === "Tarde" ? "t" : "m";
+  const [h, m] = new Date(l.criado_em).toLocaleTimeString("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).split(":").map(Number);
+  return h * 60 + m >= 750 || h < 1 ? "t" : "m";
+}
 
 /** Plantão de uma fila pelo nome do elemento no Bitrix; sem pista no nome, vale a ordem (manhã, tarde). */
 function plantaoDe(nome: string, i: number): "m" | "t" {
@@ -113,13 +119,13 @@ async function montarPainel(visiveisPorEquipe: ReturnType<typeof equipesVisiveis
   const cods = new Set(visiveis.flatMap((e) => equipesDaRoleta(e.codigo)));
   const log = (hist ?? [])
     .filter((l) => cods.has(l.equipe_codigo) && l.acao !== "consultar" && diaSP(new Date(l.criado_em)) === hoje && /^(entrada|saida)/.test(l.resultado ?? ""))
-    .map((l) => ({ team: representante(l.equipe_codigo), eq: l.equipe_codigo, ts: l.criado_em, user: l.bitrix_user_id, nome: l.nome, acao: l.acao, teste: l.modo === "sombra", t: hSP(l.criado_em) >= 13 || hSP(l.criado_em) < 1 ? "t" : "m" }));
+    .map((l) => ({ team: representante(l.equipe_codigo), eq: l.equipe_codigo, ts: l.criado_em, user: l.bitrix_user_id, nome: l.nome, acao: l.acao, teste: l.modo === "sombra", t: turnoDe(l) }));
   // O sorteio da fila (feito pelo n8n) entra no mesmo registro. Na produção, só os de verdade.
   const sorteios = (hist ?? [])
     .filter((l) => cods.has(l.equipe_codigo) && l.acao === "sorteio" && diaSP(new Date(l.criado_em)) === hoje && (process.env.VERCEL_ENV !== "production" || l.modo === "real"))
     .map((l) => ({ team: representante(l.equipe_codigo), eq: l.equipe_codigo, ts: l.criado_em, user: null, nome: null, acao: "sorteio", teste: l.modo !== "real",
       ordem: (l.resultado ?? "").split(" | por ")[0].split(";").map((x) => x.split("=")[1]).filter(Boolean),
-      t: hSP(l.criado_em) >= 13 || hSP(l.criado_em) < 1 ? "t" : "m" }));
+      t: turnoDe(l) }));
   const links: Record<string, string> = {};
   for (const a of tokens ?? []) {
     if (!a.ativo) continue;
