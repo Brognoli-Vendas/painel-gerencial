@@ -28,7 +28,7 @@ function __opCarregar(){
     __op.busy=0;__op.t=Date.now();
     if(!j||!j.roletas){__op.erro=1;if(["operacao-roletas","operacao-checkin"].indexOf(i.route)>-1)E();return}
     __op.erro=0;__op.links=j.links||{};
-    var porU={},porN={};A.forEach(function(c){if(c.u)porU[String(c.u)]=c;var nk=__opNorm(c.nome);porN[c.team+"|"+nk]=c;if(!porN["|"+nk])porN["|"+nk]=c});
+    var porU={},porN={};A.forEach(function(c){if(c.u&&!porU[String(c.u)])porU[String(c.u)]=c;var nk=__opNorm(c.nome),k2=c.team+"|"+nk;if(!porN[k2])porN[k2]=c;if(!porN["|"+nk])porN["|"+nk]=c});
     function acha(uid,nome,tm){return porU[String(uid)]||(nome?(porN[tm+"|"+__opNorm(nome)]||porN["|"+__opNorm(nome)]):0)}
     function cid(c,tm){var x=acha(c.id,c.nome,tm);return x?x.id:c.nome}
     __opLimpar();
@@ -72,6 +72,72 @@ function __opRA(t){
 function __opCopiar(u){try{navigator.clipboard.writeText(u).then(function(){__opAviso("Link copiado.",0)},function(){__opAviso(u,0)})}catch(e){__opAviso(u,0)}}
 function __opLink(team){var u=__op.links[team];return u?'<div class="qr"><div style="min-width:0"><p>O corretor abre este link no celular, digita o ID do Bitrix, aceita os termos de uso e faz o check-in. Para sair, abre o mesmo link e faz o check-out. O mesmo link serve para as roletas de Terceiros e de Lançamentos da agência.</p><p class="k" style="margin-top:10px;word-break:break-all;font-size:12px">'+f(u)+'</p><div style="margin-top:14px"><button class="btn sm" data-oplink="'+f(u)+'">Copiar link</button></div></div></div>':'<p class="note">'+(__op.erro?"Não foi possível carregar o link agora.":"Sem link de check-in para esta equipe.")+"</p>"}
 document.addEventListener("click",function(e){var b=e.target.closest("[data-oplink]");if(b)__opCopiar(b.getAttribute("data-oplink"))});
+var __opS={info:null,t:0};
+var __opHorario="Sorteio automático de segunda a sexta, às 8h05 e às 13h05.";
+function __opSorteioInfo(){
+  if(Date.now()-__opS.t<30000)return;__opS.t=Date.now();
+  fetch("/api/sorteio",{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j){__opS.info=j;if(i.route==="operacao-checkin")E();__opPop()}}).catch(function(){});
+}
+function __opSorteioCard(team){
+  __opSorteioInfo();
+  var inf=__opS.info;if((__opG[team]||team)!=="CET1"||!inf||!inf.pode)return "";
+  var h='<div class="sechead"><h2 class="sec">Sorteio da fila do Centro</h2><p class="note">'+(inf.plantao?"Plantão: "+f(inf.plantao):"Fora do horário de plantão")+"</p></div>";
+  h+='<p class="note">'+__opHorario+" Entra quem já fez check-in; a fila vai por WhatsApp e e-mail a esses corretores e aos gerentes.</p>";
+  h+='<div style="margin:10px 0 18px"><button class="btn sm" data-sorteio="abrir">Abrir o placar do plantão</button></div>';
+  var u=inf.ultimo;
+  if(u&&u.ordem.length){
+    h+='<div class="sechead"><h2 class="sec">Fila sorteada</h2><p class="note">'+"Às "+f(u.quando)+"</p></div>";
+    if(u.modo!=="real")h+='<p class="note">'+(u.modo==="teste"?"Teste: a fila real não foi alterada e o aviso foi só para o Uriel.":"Simulação: a fila real não foi alterada e nenhum corretor foi avisado.")+"</p>";
+    h+='<ul class="list" style="margin-bottom:18px">'+u.ordem.map(function(c,k){return '<li><span class="pos num">'+(k+1)+'</span><span class="grow">'+f(c.nome)+"</span></li>"}).join("")+"</ul>";
+  }
+  return h;
+}
+var __opLogo='<svg width="26" height="26" viewBox="365.586 241.973 110.61 110.61" aria-hidden="true"><path fill="#FDC10C" d="M426.66 258.43H456.74C458.39 258.43 459.74 259.77 459.74 261.43V291.51H476.2V247.41C476.2 244.4 473.77 241.97 470.76 241.97H426.66Z M415.12 336.12H385.04C383.39 336.12 382.04 334.78 382.04 333.13V303.05H365.59V347.15C365.59 350.15 368.02 352.58 371.02 352.58H415.12Z M365.59 291.51H382.04V268.42C382.04 262.91 386.51 258.43 392.03 258.43H415.12V241.97H385.57C374.53 241.97 365.59 250.92 365.59 261.96Z M476.2 303.05H459.74V326.13C459.74 331.65 455.27 336.12 449.75 336.12H426.66V352.58H456.21C467.25 352.58 476.2 343.63 476.2 332.6Z"/></svg>';
+function __opBotao(acao,texto,estilo){return '<button type="button" data-sorteio="'+acao+'" style="font:700 15px Albert Sans,sans-serif;border-radius:12px;cursor:pointer;'+estilo+'">'+texto+"</button>"}
+function __opFechar(){var d=document.getElementById("op-sorteio");if(!d)return;d.remove();document.body.style.overflow="";var b=document.querySelector('[data-sorteio="abrir"]');if(b)b.focus()}
+function __opPop(abrir){
+  var d=document.getElementById("op-sorteio");
+  if(!d){if(!abrir)return;d=document.createElement("div");d.id="op-sorteio";d.style.cssText="position:fixed;inset:0;z-index:2500;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:2vmin";document.body.appendChild(d);document.body.style.overflow="hidden"}
+  var inf=__opS.info;if(!inf||!inf.pode||i.login){__opFechar();return}
+  var u=inf.ultimo,tem=!!(u&&u.ordem.length);
+  var hoje=new Date().toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo",weekday:"long",day:"2-digit",month:"2-digit"});
+  hoje=hoje.charAt(0).toUpperCase()+hoje.slice(1);
+  var fila=inf.plantao==="Manhã"?i.fila["CET1-1"]:inf.plantao==="Tarde"?i.fila["CET1-2"]:null,n=fila?fila.length:0;
+  var claro="min-height:44px;padding:0 18px;background:transparent;color:#fff;border:1px solid #777";
+  var h='<div role="dialog" aria-modal="true" aria-labelledby="op-sorteio-t" style="width:min(880px,100%);max-height:96vh;overflow:auto;background:#262626;color:#fff;border-radius:20px;font-family:Albert Sans,sans-serif;box-shadow:0 20px 60px #0008">';
+  h+='<div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:12px 20px;border-bottom:1px solid #444">'+__opLogo+'<div style="flex:1 1 220px"><div id="op-sorteio-t" style="font-size:18px;font-weight:700">Plantão do Centro</div><div style="font-size:13px;color:#c9c9c9">'+f(hoje)+" · "+(inf.plantao?f(inf.plantao):"fora do horário de plantão")+(n?" · "+n+(n===1?" presente":" presentes"):"")+"</div></div>";
+  h+=__opBotao("fechar","Fechar",claro)+"</div>";
+  if(!tem){
+    h+='<div style="display:flex;flex-direction:column;align-items:center;gap:22px;padding:56px 28px;text-align:center">';
+    if(n)h+='<div style="font-size:48px;line-height:1;font-weight:300;color:#FDC10C">'+n+"</div>";
+    if(n)h+='<p style="margin:0;font-size:15px">'+(n===1?"corretor fez check-in.":"corretores fizeram check-in.")+"</p>";
+    h+='<p style="margin:0;max-width:460px;font-size:15px;line-height:1.5">A fila deste plantão ainda não foi sorteada. '+__opHorario+"</p></div>";
+  }else{
+    var o=u.ordem;
+    h+='<div style="display:flex;flex-wrap:wrap;gap:24px;padding:24px 28px;align-items:flex-start">';
+    h+='<div style="flex:1 1 300px;display:flex;flex-direction:column;gap:14px"><div style="background:#FDC10C;color:#262626;border-radius:18px;padding:16px 20px"><div style="font-size:13px;font-weight:700">Primeiro da fila</div><div style="font-size:44px;line-height:1.05;font-weight:800">1º</div><div style="font-size:22px;line-height:1.2;font-weight:700;overflow-wrap:anywhere">'+f(o[0].nome)+"</div></div>";
+    if(o.length>1)h+='<div style="display:flex;flex-wrap:wrap;gap:14px">'+o.slice(1,3).map(function(c,k){return '<div style="flex:1 1 130px;background:#353535;border-radius:14px;padding:10px 14px"><div style="font-size:22px;font-weight:800;color:#FDC10C">'+(k+2)+'º</div><div style="font-size:14px;font-weight:600;overflow-wrap:anywhere">'+f(c.nome)+"</div></div>"}).join("")+"</div>";
+    h+="</div>";
+    if(o.length>3)h+='<ol start="4" style="flex:1 1 280px;list-style:none;margin:0;padding:0">'+o.slice(3).map(function(c,k){return '<li style="display:flex;align-items:center;gap:12px;min-height:40px;border-bottom:1px solid #444"><span style="width:36px;font-size:17px;font-weight:300;color:#FDC10C">'+(k+4)+'º</span><span style="font-size:15px;font-weight:600">'+f(c.nome)+"</span></li>"}).join("")+"</ol>";
+    h+="</div>";
+    var pe=["Sorteado automaticamente às "+u.quando];
+    if(u.modo==="teste")pe.push("teste: a fila real não foi alterada e o aviso foi só para o Uriel");
+    else if(u.modo!=="real")pe.push("simulação: a fila real não foi alterada e nenhum corretor foi avisado");
+    else pe.push("quem chegar depois entra no fim da rodada");
+    h+='<div style="padding:12px 20px 14px;border-top:1px solid #444;font-size:12px;color:#c9c9c9">'+f(pe.join(" · "))+"</div>";
+  }
+  d.innerHTML=h+"</div>";
+  var foco=d.querySelector('[data-sorteio="fechar"]');if(foco)foco.focus();
+}
+document.addEventListener("keydown",function(e){
+  var d=document.getElementById("op-sorteio");if(!d)return;
+  if(e.key==="Escape"){e.preventDefault();__opFechar();return}
+  if(e.key!=="Tab")return;
+  var b=d.querySelectorAll("button:not([disabled])");if(!b.length)return;
+  var p=b[0],u=b[b.length-1],a=document.activeElement;
+  if(e.shiftKey&&(a===p||!d.contains(a))){e.preventDefault();u.focus()}else if(!e.shiftKey&&(a===u||!d.contains(a))){e.preventDefault();p.focus()}
+});
+document.addEventListener("click",function(e){var b=e.target.closest("[data-sorteio]");if(!b)return;var a=b.getAttribute("data-sorteio");if(a==="abrir"){__opS.t=0;__opSorteioInfo();__opPop(1)}else if(a==="fechar")__opFechar()});
 setInterval(function(){if(!i.login&&["operacao-roletas","operacao-checkin","inicio"].indexOf(i.route)>-1)__opGarantir()},30000);
 __opLimpar();__opCarregar();
 `;
@@ -84,6 +150,8 @@ const TROCAS: [string, string][] = [
   ['function Ue(){i.pl=H();', 'function Ue(){__opGarantir();i.pl=H();'],
   ['G("Roletas","Cada roleta de cada plantão tem fila e registro próprios",!0)', 'G("Roletas","Cada roleta de cada plantão tem fila e registro próprios",!1)'],
   ['+"). O plantão muda sozinho: manhã até 13h, tarde a partir das 13h.",!0)+U("operacao-checkin")', '+"). O plantão muda sozinho: manhã até 13h, tarde a partir das 13h.",!1)+U("operacao-checkin")'],
+  // 2b) sorteio da fila do Centro, acima da lista de corretores da tela de Check-in
+  [`return p+='<div class="split"><div><div class="sechead"><h2 class="sec">Corretores da equipe</h2>`, `return p+=__opSorteioCard(e)+'<div class="split"><div><div class="sechead"><h2 class="sec">Corretores da equipe</h2>`],
   // 3) horário de check-in quando o registro do dia não o traz
   ['> check-in às \'+c.hora+\'</span>', '> \'+(c.hora?"check-in às "+c.hora:"na fila")+\'</span>'],
   // 4) check-in e check-out manuais vão para o n8n (sem simulação)
