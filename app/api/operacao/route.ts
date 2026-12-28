@@ -114,10 +114,16 @@ async function montarPainel(visiveisPorEquipe: ReturnType<typeof equipesVisiveis
   const log = (hist ?? [])
     .filter((l) => cods.has(l.equipe_codigo) && l.acao !== "consultar" && diaSP(new Date(l.criado_em)) === hoje && /^(entrada|saida)/.test(l.resultado ?? ""))
     .map((l) => ({ team: representante(l.equipe_codigo), eq: l.equipe_codigo, ts: l.criado_em, user: l.bitrix_user_id, nome: l.nome, acao: l.acao, teste: l.modo === "sombra", t: hSP(l.criado_em) >= 13 || hSP(l.criado_em) < 1 ? "t" : "m" }));
+  // O sorteio da fila (feito pelo n8n) entra no mesmo registro. Na produção, só os de verdade.
+  const sorteios = (hist ?? [])
+    .filter((l) => cods.has(l.equipe_codigo) && l.acao === "sorteio" && diaSP(new Date(l.criado_em)) === hoje && (process.env.VERCEL_ENV !== "production" || l.modo === "real"))
+    .map((l) => ({ team: representante(l.equipe_codigo), eq: l.equipe_codigo, ts: l.criado_em, user: null, nome: null, acao: "sorteio", teste: l.modo !== "real",
+      ordem: (l.resultado ?? "").split(" | por ")[0].split(";").map((x) => x.split("=")[1]).filter(Boolean),
+      t: hSP(l.criado_em) >= 13 || hSP(l.criado_em) < 1 ? "t" : "m" }));
   const links: Record<string, string> = {};
   for (const a of tokens ?? []) {
     if (!a.ativo) continue;
     for (const cod of String(a.equipes ?? "").split(/[^A-Z0-9]+/i)) if (cods.has(cod)) links[cod] = `https://gestao.brognoli.com.br/checkin/${a.token}`;
   }
-  return { roletas, log, links };
+  return { roletas, log: [...log, ...sorteios].sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts)), links };
 }
